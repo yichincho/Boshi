@@ -111,6 +111,8 @@ jobs:
             "Includes a keyboard microphone button: speech becomes editable text, without an audio attachment or automatic sending." \
             "v0.9.1 fixes repeated shortcut codes: one code lists multiple independently editable phrases; existing dictionaries remain readable." \
             "v0.10.0: English ⇧ stays locked as ⇪ until tapped again; long-press the pending code to send it as English letters; long-press any candidate for 同音字 with Boshiamy codes." \
+            "v0.10.1: number mode (?123) adds a top emoji row: 👍 👏 🎉 ❤️ 😊 🙏 💪 😂." \
+            "" "Built: $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M') (Taipei)" \
             "" "Build source: https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}" \
             > /tmp/boshi-release-notes.txt
           cp app/build/outputs/apk/debug/app-debug.apk Boshi-debug.apk
@@ -119,5 +121,9 @@ jobs:
             gh release edit preview --title "$title" --notes-file /tmp/boshi-release-notes.txt
           else
             gh release create preview Boshi-debug.apk --prerelease --title "$title" --notes-file /tmp/boshi-release-notes.txt
+          fi
+          # Each version also gets its own release, so Releases shows a new entry and date per version.
+          if ! gh release view "v${version}" >/dev/null 2>&1; then
+            gh release create "v${version}" Boshi-debug.apk --prerelease --target "$GITHUB_SHA" --title "Boshi v${version}" --notes-file /tmp/boshi-release-notes.txt
           fi
 
