@@ -53,6 +53,29 @@ public class QuickPhraseBookTest {
   QuickPhraseBook.Entry selected=full.entries().get(0);
   full.save(selected.id,"sub","修改","更新內容");
   check(full.get(selected.id).text.equals("更新內容"),"editing remains possible at capacity");
+  // Plain-text backup
+  QuickPhraseBook src=new QuickPhraseBook();
+  src.save(null,"sub","回覆一","  已收到您的訊息。\n第二行：123，謝謝！🙂");
+  src.save(null,"sub","回覆二","另一段內容");
+  src.save(null,"mail","","hello@example.com");
+  src.save(null,"tricky","看起來像標題","=== abc 假標題\n=== 中文\n\\=== def\n\n中間空行");
+  String exported=src.exportText();
+  QuickPhraseBook copy=new QuickPhraseBook();
+  check(copy.importText(exported)==4,"text backup imports every entry");
+  for(int i=0;i<4;i++){
+   QuickPhraseBook.Entry a=src.entries().get(i),b=copy.entries().get(i);
+   check(a.code.equals(b.code)&&a.name.equals(b.name)&&a.text.equals(b.text),"text backup round trip keeps entry "+i);
+  }
+  check(copy.importText(exported)==0&&copy.entries().size()==4,"importing the same backup again adds nothing");
+  QuickPhraseBook hand=new QuickPhraseBook();
+  check(hand.importText("=== addr 地址\r\n台北市中正區\r\n\r\n=== HI\nhi there\n\n\n")==2,"hand-written text with CRLF and blank lines imports");
+  check(hand.matches("addr").get(0).text.equals("台北市中正區")&&hand.matches("hi").get(0).name.equals("hi"),"trailing blank lines dropped; missing name defaults to code");
+  QuickPhraseBook keep=new QuickPhraseBook();keep.save(null,"old","舊","舊內容");
+  fails(()->keep.importText("=== ok\n內容\n=== bad1\n內容"),"invalid code rejects the whole import");
+  check(keep.entries().size()==1,"failed import leaves existing entries untouched");
+  fails(()->keep.importText("沒有標題的文字"),"text without a header is rejected");
+  fails(()->keep.importText("=== empty\n\n"),"empty content is rejected");
+  fails(()->full.importText("=== new\n新內容"),"import respects the 200-entry limit");
   System.out.println("PASS: "+checks+" quick phrase checks");
  }
  private static String legacy()throws Exception {

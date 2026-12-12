@@ -62,3 +62,15 @@ Storage version 2 preserves stable IDs and duplicate-code entries. Version 1 dic
 
 ## v0.10.1: emoji row in number mode
 Tap **?123**: a new top row offers 👍 👏 🎉 ❤️ 😊 🙏 💪 😂. Tapping one inserts it directly. If a Boshiamy code is still pending, its first candidate is committed before the emoji, the same as other symbol keys. Letter mode is unchanged.
+
+## v0.11.0: fixed signing key, quick-phrase backup
+- **Updates keep your data:** every published APK is now signed with one fixed key, so later versions install over the old one and keep quick phrases, AI keys and learned words. Builds before v0.11.0 used a temporary key each time; moving from those to v0.11.0 needs one uninstall, so back up quick phrases first. Never uninstall to update after that.
+- **Quick-phrase export/import:** in **常用字串／快捷片語管理**, **匯出全部** copies every phrase to the clipboard as text and offers to save or share it. **匯入** accepts that text (or a hand-written list) and only adds entries; identical ones are skipped and nothing is overwritten. Format:
+  ```
+  === addr 地址
+  台北市中正區…
+  === mail Email
+  hello@example.com
+  ```
+  Each entry starts with `=== code name` (code: 1–16 letters; name optional), followed by its content lines. Trailing blank lines are dropped. Content lines that themselves begin with `=== ` are exported with a leading `\`.
+- **Maintainers:** the build reads repository secrets `BOSHI_KEYSTORE_BASE64` (base64 of the PKCS#12 key, alias `boshi`) and `BOSHI_KEYSTORE_PASSWORD`. Without them, main-branch builds stop instead of publishing an APK that cannot update the installed app; the workflow also checks the APK certificate SHA-256 before release.

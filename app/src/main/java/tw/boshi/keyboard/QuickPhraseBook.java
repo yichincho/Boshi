@@ -40,6 +40,65 @@ final class QuickPhraseBook {
   entries.put(entry.id,entry);return entry;
  }
  void delete(String id){entries.remove(id);}
+ /*
+  * Plain-text backup, easy to edit by hand:
+  *   === sub 回覆一
+  *   已收到您的訊息。
+  *   === mail Email
+  *   hello@example.com
+  * A header is "=== " + code + optional name; the following lines are the content.
+  * Content lines starting with "=== " are written with a leading "\" and read back without it.
+  */
+ private static final java.util.regex.Pattern HEADER=java.util.regex.Pattern.compile("^=== ([A-Za-z]{1,16})(?: +(.*))?$");
+ private static final java.util.regex.Pattern ESCAPED=java.util.regex.Pattern.compile("^\\\\+=== ");
+ String exportText(){
+  StringBuilder out=new StringBuilder();
+  for(Entry entry:entries.values()){
+   out.append("=== ").append(entry.code);if(!entry.name.equals(entry.code))out.append(' ').append(entry.name);out.append('\n');
+   for(String line:entry.text.split("\n",-1)){
+    if(line.startsWith("=== ")||ESCAPED.matcher(line).find())out.append('\\');
+    out.append(line).append('\n');
+   }
+  }
+  return out.toString();
+ }
+ /** Adds the entries in a text backup; identical entries already present are skipped. Nothing is added if any entry is invalid. Returns the number added. */
+ int importText(String text){
+  if(text==null)text="";
+  String[] lines=text.replace("\r\n","\n").replace('\r','\n').split("\n",-1);
+  List<String[]> parsed=new ArrayList<>();String code=null,name=null;StringBuilder body=null;int headerLine=0,bodyLines=0;
+  for(int i=0;i<=lines.length;i++){
+   java.util.regex.Matcher m=i<lines.length?HEADER.matcher(lines[i]):null;
+   if(i==lines.length||m.matches()){
+    if(code!=null){
+     String content=body.toString().replaceAll("\n+$","");
+     try{validated("check",code,name,content);}
+     catch(IllegalArgumentException e){throw new IllegalArgumentException("第 "+headerLine+" 行「"+code+"」："+e.getMessage());}
+     parsed.add(new String[]{code,name,content});
+    }
+    if(i<lines.length){code=m.group(1);name=m.group(2)==null?"":m.group(2);body=new StringBuilder();bodyLines=0;headerLine=i+1;}
+   }else if(lines[i].startsWith("=== ")){
+    throw new IllegalArgumentException("第 "+(i+1)+" 行：標題格式應為「=== 字碼 名稱」，字碼是 1～16 個英文字母");
+   }else if(code==null){
+    if(!lines[i].trim().isEmpty())throw new IllegalArgumentException("第 "+(i+1)+" 行：找不到「=== 字碼 名稱」開頭");
+   }else{
+    String line=lines[i];if(ESCAPED.matcher(line).find())line=line.substring(1);
+    if(bodyLines++>0)body.append('\n');
+    body.append(line);
+   }
+  }
+  if(parsed.isEmpty())throw new IllegalArgumentException("沒有找到任何片語，請確認每筆以「=== 字碼 名稱」開頭");
+  List<String[]> fresh=new ArrayList<>();
+  outer:for(String[] p:parsed){
+   Entry probe=validated("check",p[0],p[1],p[2]);
+   for(Entry e:entries.values())if(e.code.equals(probe.code)&&e.name.equals(probe.name)&&e.text.equals(probe.text))continue outer;
+   for(String[] f:fresh)if(f[0].equalsIgnoreCase(p[0])&&f[1].equals(p[1])&&f[2].equals(p[2]))continue outer;
+   fresh.add(p);
+  }
+  if(entries.size()+fresh.size()>MAX_ENTRIES)throw new IllegalArgumentException("匯入後會超過 200 組上限（目前 "+entries.size()+" 組，新增 "+fresh.size()+" 組）");
+  for(String[] p:fresh)save(null,p[0],p[1],p[2]);
+  return fresh.size();
+ }
  String encode(){
   try{
    ByteArrayOutputStream bytes=new ByteArrayOutputStream();DataOutputStream out=new DataOutputStream(bytes);
