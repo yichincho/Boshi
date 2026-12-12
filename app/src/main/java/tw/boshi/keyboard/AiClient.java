@@ -5,8 +5,13 @@ public class AiClient {
  static final String[][] COMMON_MODELS={
   {},
   {"gemini-3.1-flash-lite","gemini-2.5-flash","gemini-2.5-flash-lite","gemini-2.5-pro"},
-  {"meta/llama-3.3-70b-instruct","meta/llama-4-maverick-17b-128e-instruct","qwen/qwen3.5-397b-a17b","deepseek-ai/deepseek-v3.1","moonshotai/kimi-k2-instruct","openai/gpt-oss-120b","openai/gpt-oss-20b"}
+  // NVIDIA free endpoints confirmed live on 2026-12-12 (yichincho/ai-models check).
+  {"z-ai/glm-5.3-flash","minimaxai/minimax-m3.1-flash","moonshotai/kimi-k3.1-pro","nvidia/nemotron-3-ultra-550b-a55b","mistralai/mistral-large-4-1t-a52b","stepfun-ai/step-5-preview","nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3.5-bolt-e4b"}
  };
+ /** NVIDIA models that answered "end of life" (HTTP 410/404); a saved choice among them falls back to the default. */
+ static final Set<String> RETIRED=new HashSet<>(Arrays.asList(
+  "meta/llama-3.3-70b-instruct","meta/llama-4-maverick-17b-128e-instruct","qwen/qwen3.5-397b-a17b","deepseek-ai/deepseek-v3.1",
+  "moonshotai/kimi-k2-instruct","openai/gpt-oss-120b","openai/gpt-oss-20b","deepseek-ai/deepseek-v4.1-flash","google/gemma-4-31b-it","moonshotai/kimi-k3","z-ai/glm-5.3"));
  private static final String[] NOT_CHAT={"embed","rerank","retriev","guard","safety","reward","parse","clip","ocr","detector","-vl","vision","whisper","tts","asr","audio","pii","topic-control","content-safety","bge","nv-embed","deplot","kosmos","paligemma","fuyu","neva","vila","cosmos","flux","stable-diffusion","sdxl"};
 
  /** Rewrites the composed text into three natural full sentences (the AI ✨ key). */
@@ -66,7 +71,7 @@ public class AiClient {
   String detail="";
   try{JSONObject j=new JSONObject(body);Object e=j.opt("error");detail=e instanceof JSONObject?((JSONObject)e).optString("message",""):j.optString("detail",e==null?"":String.valueOf(e));}catch(Exception ignored){detail=body;}
   detail=detail.trim();if(detail.length()>120)detail=detail.substring(0,120)+"…";
-  String hint=code==401||code==403?"API Key 無效或沒有權限":code==404?"找不到這個模型，請按「選擇模型」換一個":code==429?"用量超過限制，稍後再試":code>=500?"服務暫時故障，稍後再試或換模型":"請求失敗";
+  String hint=code==401||code==403?"API Key 無效或沒有權限":code==404?"找不到這個模型，請按「選擇模型」換一個":code==410?"這個模型已下架，請按「選擇模型」換一個":code==429?"用量超過限制，稍後再試":code>=500?"服務暫時故障，稍後再試或換模型":"請求失敗";
   return hint+"（HTTP "+code+(detail.isEmpty()?"":"："+detail)+"）";
  }
 
