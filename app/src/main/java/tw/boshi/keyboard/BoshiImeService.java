@@ -18,6 +18,7 @@ import java.util.*;
 public class BoshiImeService extends InputMethodService {
  private static final String[] LETTERS={"qwertyuiop","asdfghjkl","zxcvbnm"};
  private static final String[] SYMBOLS={"1234567890","@#$%&-+()/","*\"':;!?"};
+ private static final String[] EMOJIS={"👍","👏","🎉","❤️","😊","🙏","💪","😂"};
  private LinearLayout root,bar,keys;private TextView preedit;private final StringBuilder buffer=new StringBuilder();private CodeDecoder decoder;private List<String> candidates=new ArrayList<>();private int epoch=0;private boolean secure=false,symbols=false,english=false,shift=false;
  private final Handler handler=new Handler(android.os.Looper.getMainLooper());private Runnable repeat;
  private final Runnable predictTask=this::predict;private final Map<String,List<String>> predictCache=new LinkedHashMap<String,List<String>>(){protected boolean removeEldestEntry(Map.Entry<String,List<String>> e){return size()>30;}};
@@ -81,6 +82,8 @@ public class BoshiImeService extends InputMethodService {
 
  private void buildKeys(){
   keys.removeAllViews();String[] rows=symbols?SYMBOLS:LETTERS;
+  // Number mode: a row of common emoji; pending codes commit first, like other symbol keys.
+  if(symbols){LinearLayout line=row();for(String e:EMOJIS){TextView k=addKey(line,e,()->symbol(e),1,false);k.setTextSize(22);}}
   for(int r=0;r<3;r++){
    LinearLayout line=row();
    if(r==1&&!symbols)spacer(line,0.5f);
