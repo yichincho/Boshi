@@ -4,14 +4,16 @@ public class AiClient {
  /** Commonly used chat models; the picker keeps only those the live model list still offers. */
  static final String[][] COMMON_MODELS={
   {},
-  {"gemini-3.1-flash-lite","gemini-2.5-flash","gemini-2.5-flash-lite","gemini-2.5-pro"},
+  {"gemini-3.8-flash","gemini-3.6-flash","gemini-3.5-flash-lite","gemini-flash-latest"},
   // NVIDIA free endpoints confirmed live on 2026-12-12 (yichincho/ai-models check).
   {"z-ai/glm-5.3-flash","minimaxai/minimax-m3.1-flash","moonshotai/kimi-k3.1-pro","nvidia/nemotron-3-ultra-550b-a55b","mistralai/mistral-large-4-1t-a52b","stepfun-ai/step-5-preview","nvidia/nemotron-3.5-lightning-30b-a3b","nvidia/nemotron-3.5-bolt-e4b"}
  };
- /** NVIDIA models that answered "end of life" (HTTP 410/404); a saved choice among them falls back to the default. */
+ /** Retired or outdated models; a saved choice among them falls back to the provider default. */
  static final Set<String> RETIRED=new HashSet<>(Arrays.asList(
   "meta/llama-3.3-70b-instruct","meta/llama-4-maverick-17b-128e-instruct","qwen/qwen3.5-397b-a17b","deepseek-ai/deepseek-v3.1",
-  "moonshotai/kimi-k2-instruct","openai/gpt-oss-120b","openai/gpt-oss-20b","deepseek-ai/deepseek-v4.1-flash","google/gemma-4-31b-it","moonshotai/kimi-k3","z-ai/glm-5.3"));
+  "moonshotai/kimi-k2-instruct","openai/gpt-oss-120b","openai/gpt-oss-20b","deepseek-ai/deepseek-v4.1-flash","google/gemma-4-31b-it","moonshotai/kimi-k3","z-ai/glm-5.3",
+  // Older Gemini models replaced by gemini-3.8-flash.
+  "gemini-2.5-flash","gemini-2.5-flash-lite","gemini-2.5-pro","gemini-3.1-flash-lite"));
  private static final String[] NOT_CHAT={"embed","rerank","retriev","guard","safety","reward","parse","clip","ocr","detector","-vl","vision","whisper","tts","asr","audio","pii","topic-control","content-safety","bge","nv-embed","deplot","kosmos","paligemma","fuyu","neva","vila","cosmos","flux","stable-diffusion","sdxl"};
 
  /** Rewrites the composed text into three natural full sentences (the AI ✨ key). */

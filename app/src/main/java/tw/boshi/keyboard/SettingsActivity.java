@@ -11,7 +11,7 @@ import java.util.List;
 
 public class SettingsActivity extends Activity {
  static final String[] PROVIDER_NAMES={"停用 AI","Gemini","NVIDIA"};
- static final String[] DEFAULT_MODELS={"","gemini-3.1-flash-lite","z-ai/glm-5.3-flash"};
+ static final String[] DEFAULT_MODELS={"","gemini-3.8-flash","z-ai/glm-5.3-flash"};
  static final int[] KEY_HEIGHTS={48,56,64};
  private EditText key,model;
  private Button pick;

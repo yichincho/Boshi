@@ -137,6 +137,7 @@ jobs:
             "v0.10.1: number mode (?123) adds a top emoji row: 👍 👏 🎉 ❤️ 😊 🙏 💪 😂." \
             "v0.11.0: every build is signed with one fixed key, so future versions install as updates and keep settings and phrases. Quick phrases can be exported and imported as text." \
             "v0.11.1: NVIDIA model list refreshed (default z-ai/glm-5.3-flash); a saved model that NVIDIA retired switches to the default automatically." \
+            "v0.11.2: Gemini default is now gemini-3.8-flash; saved Gemini 2.5 / 3.1 Flash Lite choices move to it automatically." \
             "" "Built: $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M') (Taipei)" \
             "" "Build source: https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}" \
             > /tmp/boshi-release-notes.txt
