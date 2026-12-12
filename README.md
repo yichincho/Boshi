@@ -77,3 +77,6 @@ Tap **?123**: a new top row offers 👍 👏 🎉 ❤️ 😊 🙏 💪 😂. Ta
 
 ## v0.11.1: current NVIDIA models
 NVIDIA retired every model Boshi used to suggest (Llama 3.3 70B, Llama 4 Maverick, Qwen 3.5 397B, DeepSeek V3.1, Kimi K2, gpt-oss 120B/20B); they now answer HTTP 410 "end of life". The default NVIDIA model is now `z-ai/glm-5.3-flash`, and the suggested list contains only models confirmed live on 2026-12-12 by [yichincho/ai-models](https://github.com/yichincho/ai-models). A saved model that is known to be retired falls back to the default automatically, and an HTTP 410 error now says the model was retired.
+
+## v0.11.2: Gemini 3.8 Flash by default
+The default Gemini model is now `gemini-3.8-flash`, and the suggested list is `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite` and `gemini-flash-latest`. A saved Gemini 2.5 (Flash, Flash Lite, Pro) or Gemini 3.1 Flash Lite choice switches to Gemini 3.8 Flash automatically. **選擇模型** still shows only the models your key can use right now.
