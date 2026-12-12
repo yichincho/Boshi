@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'tw.boshi.keyboard'; compileSdk 35
- defaultConfig { applicationId 'tw.boshi.keyboard'; minSdk 26; targetSdk 35; versionCode 17; versionName '0.11.0' }
+ defaultConfig { applicationId 'tw.boshi.keyboard'; minSdk 26; targetSdk 35; versionCode 18; versionName '0.11.1' }
  buildFeatures { buildConfig true }
  // One fixed key (from GitHub Secrets) so every build installs as an update and keeps app data.
  def boshiKeystore=System.getenv('BOSHI_KEYSTORE_FILE')

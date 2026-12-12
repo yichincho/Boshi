@@ -11,7 +11,7 @@ import java.util.List;
 
 public class SettingsActivity extends Activity {
  static final String[] PROVIDER_NAMES={"停用 AI","Gemini","NVIDIA"};
- static final String[] DEFAULT_MODELS={"","gemini-3.1-flash-lite","meta/llama-3.3-70b-instruct"};
+ static final String[] DEFAULT_MODELS={"","gemini-3.1-flash-lite","z-ai/glm-5.3-flash"};
  static final int[] KEY_HEIGHTS={48,56,64};
  private EditText key,model;
  private Button pick;
@@ -25,7 +25,7 @@ public class SettingsActivity extends Activity {
   if(provider<1)return "";
   String legacy=p.getInt("provider",0)==provider?p.getString("model",""):"";
   String m=p.getString("model_"+SecureKeyStore.PROVIDERS[provider-1],legacy);
-  return m.isEmpty()?DEFAULT_MODELS[provider]:m;
+  return m.isEmpty()||AiClient.RETIRED.contains(m)?DEFAULT_MODELS[provider]:m;
  }
 
  @Override public void onCreate(Bundle b) {

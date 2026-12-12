@@ -74,3 +74,6 @@ Tap **?123**: a new top row offers 👍 👏 🎉 ❤️ 😊 🙏 💪 😂. Ta
   ```
   Each entry starts with `=== code name` (code: 1–16 letters; name optional), followed by its content lines. Trailing blank lines are dropped. Content lines that themselves begin with `=== ` are exported with a leading `\`.
 - **Maintainers:** the build reads repository secrets `BOSHI_KEYSTORE_BASE64` (base64 of the PKCS#12 key, alias `boshi`) and `BOSHI_KEYSTORE_PASSWORD`. Without them, main-branch builds stop instead of publishing an APK that cannot update the installed app; the workflow also checks the APK certificate SHA-256 before release.
+
+## v0.11.1: current NVIDIA models
+NVIDIA retired every model Boshi used to suggest (Llama 3.3 70B, Llama 4 Maverick, Qwen 3.5 397B, DeepSeek V3.1, Kimi K2, gpt-oss 120B/20B); they now answer HTTP 410 "end of life". The default NVIDIA model is now `z-ai/glm-5.3-flash`, and the suggested list contains only models confirmed live on 2026-12-12 by [yichincho/ai-models](https://github.com/yichincho/ai-models). A saved model that is known to be retired falls back to the default automatically, and an HTTP 410 error now says the model was retired.
