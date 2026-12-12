@@ -2,6 +2,9 @@ package tw.boshi.keyboard;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -29,6 +32,9 @@ public class QuickPhraseActivity extends Activity {
   root.addView(text("常用字串／快捷片語",25));
   root.addView(text("在中文鍵盤輸入快捷字碼，點選候選欄的 📌 名稱，即可插入完整內容。同一字碼可儲存多筆內容，支援標點與換行，不使用 AI 改寫。空白鍵仍使用一般嘸蝦米候選。",15));
   Button add=button("＋ 新增常用字串");root.addView(add);add.setOnClickListener(v->edit(null));
+  LinearLayout backup=new LinearLayout(this);Button exportAll=button("匯出全部"),importAll=button("匯入");
+  backup.addView(exportAll,new LinearLayout.LayoutParams(0,-2,1));backup.addView(importAll,new LinearLayout.LayoutParams(0,-2,1));root.addView(backup);
+  exportAll.setOnClickListener(v->exportAll());importAll.setOnClickListener(v->importAll());
   root.addView(text("已儲存 "+book.entries().size()+" 組",15));
   if(book.entries().isEmpty())root.addView(text("尚無常用字串。可新增地址、Email 或常用回覆。",17));
   for(QuickPhraseBook.Entry entry:book.entries()){
@@ -42,6 +48,37 @@ public class QuickPhraseActivity extends Activity {
     try{store.save(updated);book=updated;render();}catch(IllegalStateException e){toast(e.getMessage());}
    }).show());
   }
+ }
+ /** Copies the text backup to the clipboard and offers to share/save it (e.g. to a notes app or Drive). */
+ private void exportAll(){
+  if(book.entries().isEmpty()){toast("目前沒有可匯出的常用字串");return;}
+  String backup=book.exportText();
+  ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+  if(cm!=null)cm.setPrimaryClip(ClipData.newPlainText("Boshi 常用字串備份",backup));
+  toast("已複製 "+book.entries().size()+" 組到剪貼簿，也可以選擇存到記事本或雲端");
+  Intent send=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT,"Boshi 常用字串備份").putExtra(Intent.EXTRA_TEXT,backup);
+  try{startActivity(Intent.createChooser(send,"儲存或分享備份"));}catch(RuntimeException ignored){}
+ }
+ /** Paste a text backup (or hand-written list); entries are added, existing ones are kept. */
+ private void importAll(){
+  LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(18),0,dp(18),dp(12));
+  form.addView(text("每一筆用一行「=== 字碼 名稱」開頭，下面幾行是完整內容。例如：\n=== addr 地址\n台北市中正區…\n=== mail Email\nhello@example.com\n\n匯入只會新增，不會刪除或覆蓋現有片語；完全相同的片語會略過。",14));
+  EditText input=new EditText(this);input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+  input.setSingleLine(false);input.setMinLines(8);input.setMaxLines(14);input.setGravity(Gravity.TOP);input.setHint("在這裡貼上備份文字");
+  ClipboardManager cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+  if(cm!=null&&cm.hasPrimaryClip()&&cm.getPrimaryClip().getItemCount()>0){CharSequence clip=cm.getPrimaryClip().getItemAt(0).coerceToText(this);if(clip!=null&&clip.toString().trim().startsWith("=== "))input.setText(clip);}
+  form.addView(input,new LinearLayout.LayoutParams(-1,-2));
+  ScrollView scroll=new ScrollView(this);scroll.addView(form);
+  AlertDialog dialog=new AlertDialog.Builder(this).setTitle("匯入常用字串").setView(scroll).setNegativeButton("取消",null).setPositiveButton("匯入",null).create();
+  dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+   try{
+    QuickPhraseBook updated=QuickPhraseBook.decode(book.encode());
+    int added=updated.importText(input.getText().toString());
+    store.save(updated);book=updated;dialog.dismiss();render();
+    toast(added==0?"沒有新增：這些片語都已經存在":"已匯入 "+added+" 組");
+   }catch(IllegalArgumentException|IllegalStateException e){toast(e.getMessage());}
+  }));
+  dialog.show();
  }
  private EditText field(LinearLayout form,String label,int limit,boolean multiline,String value){
   form.addView(text(label,15));EditText input=new EditText(this);

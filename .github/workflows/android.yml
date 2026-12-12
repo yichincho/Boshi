@@ -86,8 +86,31 @@ jobs:
           javac -d /tmp/boshi-voice-tests $(find tests/voice-stubs -name '*.java') app/src/main/java/tw/boshi/keyboard/VoiceInputSession.java app/src/main/java/tw/boshi/keyboard/VoiceInputController.java tests/VoiceInputControllerTest.java
           java -cp /tmp/boshi-voice-tests tw.boshi.keyboard.VoiceInputControllerTest
           python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Prepare fixed signing key
+        env:
+          BOSHI_KEYSTORE_BASE64: ${{ secrets.BOSHI_KEYSTORE_BASE64 }}
+          BOSHI_KEYSTORE_PASSWORD: ${{ secrets.BOSHI_KEYSTORE_PASSWORD }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ -n "$BOSHI_KEYSTORE_BASE64" ] && [ -n "$BOSHI_KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$BOSHI_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/boshi.p12"
+            echo "BOSHI_KEYSTORE_FILE=$RUNNER_TEMP/boshi.p12" >> "$GITHUB_ENV"
+            echo "BOSHI_KEYSTORE_PASSWORD=$BOSHI_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          elif [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "::error::Secrets BOSHI_KEYSTORE_BASE64 / BOSHI_KEYSTORE_PASSWORD are missing; refusing to publish an APK that cannot update the installed app."
+            exit 1
+          else
+            echo "No signing secrets: PR build uses a throwaway debug key and is not published."
+          fi
       - name: Compile
         run: gradle --no-daemon assembleDebug
+      - name: Verify release signing key
+        if: github.event_name != 'pull_request'
+        run: |
+          expected=171914080b84f3000dd6463d4825b1d843b2a4e643551fa7e608cd52101c30c0
+          actual=$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "APK certificate SHA-256: $actual"
+          if [ "$actual" != "$expected" ]; then echo "::error::APK is not signed with the fixed Boshi key"; exit 1; fi
       - name: Upload single APK to release
         if: github.event_name != 'pull_request'
         env:
@@ -112,6 +135,7 @@ jobs:
             "v0.9.1 fixes repeated shortcut codes: one code lists multiple independently editable phrases; existing dictionaries remain readable." \
             "v0.10.0: English ⇧ stays locked as ⇪ until tapped again; long-press the pending code to send it as English letters; long-press any candidate for 同音字 with Boshiamy codes." \
             "v0.10.1: number mode (?123) adds a top emoji row: 👍 👏 🎉 ❤️ 😊 🙏 💪 😂." \
+            "v0.11.0: every build is signed with one fixed key, so future versions install as updates and keep settings and phrases. Quick phrases can be exported and imported as text." \
             "" "Built: $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M') (Taipei)" \
             "" "Build source: https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}" \
             > /tmp/boshi-release-notes.txt
