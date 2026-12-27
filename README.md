@@ -80,3 +80,6 @@ NVIDIA retired every model Boshi used to suggest (Llama 3.3 70B, Llama 4 Maveric
 
 ## v0.11.2: Gemini 3.8 Flash by default
 The default Gemini model is now `gemini-3.8-flash`, and the suggested list is `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite` and `gemini-flash-latest`. A saved Gemini 2.5 (Flash, Flash Lite, Pro) or Gemini 3.1 Flash Lite choice switches to Gemini 3.8 Flash automatically. **選擇模型** still shows only the models your key can use right now.
+
+## v0.11.3: bottom row above the navigation bar
+On Android 15 and later the keyboard is drawn behind the system navigation bar, which covered the bottom row (中, ?123, space, Enter). The keyboard now adds the navigation bar's height below that row, for both button and gesture navigation.

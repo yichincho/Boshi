@@ -36,6 +36,22 @@ public class BoshiImeService extends InputMethodService {
   SharedPreferences p=getSharedPreferences("config",MODE_PRIVATE);keyHeight=p.getInt("key_height",56);
  }
 
+ // Targeting Android 15 draws the keyboard behind the system navigation bar, so lift the bottom row above it.
+ // Where the system already reserves that space, the inset arrives as 0 and nothing changes.
+ private void keepAboveNavigationBar(View view){
+  int left=view.getPaddingLeft(),top=view.getPaddingTop(),right=view.getPaddingRight(),bottom=view.getPaddingBottom();
+  view.setOnApplyWindowInsetsListener((v,insets)->{
+   int nav=android.os.Build.VERSION.SDK_INT>=30
+    ?insets.getInsets(WindowInsets.Type.navigationBars()|WindowInsets.Type.tappableElement()).bottom
+    :insets.getSystemWindowInsetBottom();
+   v.setPadding(left,top,right,bottom+nav);return insets;
+  });
+  view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+   public void onViewAttachedToWindow(View v){v.requestApplyInsets();}
+   public void onViewDetachedFromWindow(View v){}
+  });
+ }
+
  @Override public View onCreateInputView(){
   decoder=new CodeDecoder();try{decoder.load(this);}catch(Exception ignored){}
   offline=new OfflineSuggestions();
@@ -44,7 +60,7 @@ public class BoshiImeService extends InputMethodService {
   homophones=new Homophones();
   try{homophones.load(new java.io.InputStreamReader(getAssets().open("homophones.tsv"),"UTF-8"));}catch(Exception ignored){}
   dict=UserDict.get(this);try{AnalysisJob.schedule(this);}catch(Exception ignored){}
-  root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(3),0,dp(3),dp(6));
+  root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(3),0,dp(3),dp(6));keepAboveNavigationBar(root);
   loadTheme();
   LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.CENTER_VERTICAL);root.addView(top,new LinearLayout.LayoutParams(-1,dp(48)));
   preedit=label("");preedit.setTextColor(accent);preedit.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);top.addView(preedit,new LinearLayout.LayoutParams(-2,-1));
