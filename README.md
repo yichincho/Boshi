@@ -83,3 +83,6 @@ The default Gemini model is now `gemini-3.8-flash`, and the suggested list is `g
 
 ## v0.11.3: bottom row above the navigation bar
 On Android 15 and later the keyboard is drawn behind the system navigation bar, which covered the bottom row (中, ?123, space, Enter). The keyboard now adds the navigation bar's height below that row, for both button and gesture navigation.
+
+## v0.11.4: number pad
+**?123** now opens a 3×3 number pad (1 2 3 on top) with `+` `−` `×` `÷` `=` `%` on the left. `−` types an ASCII `-`; long-press `×` for `*` and `÷` for `/`. The emoji row stays on top. **符號** opens a second page with the remaining symbols and full-width punctuation; **123** returns to the pad and **ABC** to the letters.

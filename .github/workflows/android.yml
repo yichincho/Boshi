@@ -139,6 +139,7 @@ jobs:
             "v0.11.1: NVIDIA model list refreshed (default z-ai/glm-5.3-flash); a saved model that NVIDIA retired switches to the default automatically." \
             "v0.11.2: Gemini default is now gemini-3.8-flash; saved Gemini 2.5 / 3.1 Flash Lite choices move to it automatically." \
             "v0.11.3: the bottom key row (中, ?123, space, Enter) is no longer hidden behind the system navigation bar on Android 15 and later." \
+            "v0.11.4: ?123 is now a phone-style number pad with + - × ÷ = % beside it (hold × for *, ÷ for /); other symbols are on the 符號 page." \
             "" "Built: $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M') (Taipei)" \
             "" "Build source: https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}" \
             > /tmp/boshi-release-notes.txt
