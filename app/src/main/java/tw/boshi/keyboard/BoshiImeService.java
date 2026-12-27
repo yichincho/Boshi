@@ -17,9 +17,11 @@ import java.util.*;
 
 public class BoshiImeService extends InputMethodService {
  private static final String[] LETTERS={"qwertyuiop","asdfghjkl","zxcvbnm"};
- private static final String[] SYMBOLS={"1234567890","@#$%&-+()/","*\"':;!?"};
+ private static final String[] MARKS={"@#$%&-+()/","*\"':;!?_=~","。、：「」（）"};
+ // Number pad rows: two operator keys, three digits, then ⌫ / space / colon on the right.
+ private static final String[][] PAD={{"+","−","1","2","3"},{"×","÷","4","5","6"},{"=","%","7","8","9"}};
  private static final String[] EMOJIS={"👍","👏","🎉","❤️","😊","🙏","💪","😂"};
- private LinearLayout root,bar,keys;private TextView preedit;private final StringBuilder buffer=new StringBuilder();private CodeDecoder decoder;private List<String> candidates=new ArrayList<>();private int epoch=0;private boolean secure=false,symbols=false,english=false,shift=false;
+ private LinearLayout root,bar,keys;private TextView preedit;private final StringBuilder buffer=new StringBuilder();private CodeDecoder decoder;private List<String> candidates=new ArrayList<>();private int epoch=0;private boolean secure=false,symbols=false,marks=false,english=false,shift=false;
  private final Handler handler=new Handler(android.os.Looper.getMainLooper());private Runnable repeat;
  private final Runnable predictTask=this::predict;private final Map<String,List<String>> predictCache=new LinkedHashMap<String,List<String>>(){protected boolean removeEldestEntry(Map.Entry<String,List<String>> e){return size()>30;}};
  private int keyBg,keyFn,keyPressed,keyText,barText,accent;private int keyHeight;
@@ -97,9 +99,10 @@ public class BoshiImeService extends InputMethodService {
  }
 
  private void buildKeys(){
-  keys.removeAllViews();String[] rows=symbols?SYMBOLS:LETTERS;
+  keys.removeAllViews();String[] rows=symbols?MARKS:LETTERS;
   // Number mode: a row of common emoji; pending codes commit first, like other symbol keys.
   if(symbols){LinearLayout line=row();for(String e:EMOJIS){TextView k=addKey(line,e,()->symbol(e),1,false);k.setTextSize(22);}}
+  if(symbols&&!marks){buildNumberPad();return;}
   for(int r=0;r<3;r++){
    LinearLayout line=row();
    if(r==1&&!symbols)spacer(line,0.5f);
@@ -113,13 +116,51 @@ public class BoshiImeService extends InputMethodService {
    if(r==2){TextView del=addKey(line,"⌫",this::back,1.5f,true);repeatOnHold(del);}
   }
   LinearLayout bottom=row();
-  TextView lang=addKey(bottom,english?"英":"中",this::toggleLanguage,1.2f,true);lang.setTextColor(accent);lang.setTypeface(null,Typeface.BOLD);
-  addKey(bottom,symbols?"ABC":"?123",()->{symbols=!symbols;buildKeys();},1.3f,true);
-  String comma=english?",":(symbols?"、":"，"),period=".";
+  if(symbols){lettersKey(bottom,1.2f);addKey(bottom,"123",()->{marks=false;buildKeys();},1.3f,true);}
+  else{
+   TextView lang=addKey(bottom,english?"英":"中",this::toggleLanguage,1.2f,true);lang.setTextColor(accent);lang.setTypeface(null,Typeface.BOLD);
+   addKey(bottom,"?123",()->{symbols=true;marks=false;buildKeys();},1.3f,true);
+  }
+  String comma=english||symbols?",":"，",period=".";
   addKey(bottom,comma,()->symbol(comma),1,true);
   addKey(bottom,english?"English":"嘸蝦米",this::space,3.5f,false);
   addKey(bottom,period,this::period,1,true);
-  TextView enter=addKey(bottom,"↵",this::enter,1.5f,true);enter.setTextColor(0xffffffff);enter.setBackground(keyDrawable(accent,keyPressed));
+  enterKey(bottom,1.5f);
+ }
+
+ private void lettersKey(LinearLayout line,float weight){addKey(line,"ABC",()->{symbols=false;buildKeys();},weight,true);}
+ private void enterKey(LinearLayout line,float weight){TextView enter=addKey(line,"↵",this::enter,weight,true);enter.setTextColor(0xffffffff);enter.setBackground(keyDrawable(accent,keyPressed));}
+
+ /** Phone-style 3x3 digits with + − × ÷ = % on the left; the other symbols are on the 符號 page. */
+ private void buildNumberPad(){
+  float op=0.8f,digit=1.3f,side=1.1f;
+  for(int r=0;r<PAD.length;r++){
+   LinearLayout line=row();
+   for(int c=0;c<PAD[r].length;c++){
+    String s=PAD[r][c];
+    if(c>=2){addKey(line,s,()->symbol(s),digit,false);continue;}
+    TextView k=addKey(line,s,()->symbol(s.equals("−")?"-":s),op,true);k.setTextColor(accent);k.setTextSize(22);
+    if(s.equals("×"))holdFor(k,s,"*");else if(s.equals("÷"))holdFor(k,s,"/");
+   }
+   if(r==0)repeatOnHold(addKey(line,"⌫",this::back,side,true));
+   else if(r==1){TextView sp=addKey(line,"空白",this::space,side,true);sp.setTextSize(15);}
+   else addKey(line,":",()->symbol(":"),side,true);
+  }
+  LinearLayout last=row();
+  lettersKey(last,op);((TextView)last.getChildAt(0)).setTextSize(14);
+  TextView more=addKey(last,"符號",()->{marks=true;buildKeys();},op,true);more.setTextSize(14);
+  addKey(last,",",()->symbol(","),digit,true);
+  addKey(last,"0",()->symbol("0"),digit,false);
+  addKey(last,".",()->symbol("."),digit,true);
+  enterKey(last,side);
+ }
+ /** Long-press types the alternative, shown small beside the main symbol. */
+ private void holdFor(TextView key,String main,String alt){
+  SpannableString text=new SpannableString(main+alt);
+  text.setSpan(new RelativeSizeSpan(0.6f),main.length(),text.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  text.setSpan(new ForegroundColorSpan(barText),main.length(),text.length(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+  key.setText(text);key.setContentDescription(main+"，長按輸入 "+alt);
+  key.setOnLongClickListener(v->{v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);symbol(alt);return true;});
  }
 
  private LinearLayout row(){LinearLayout l=new LinearLayout(this);keys.addView(l,new LinearLayout.LayoutParams(-1,dp(keyHeight)));return l;}
