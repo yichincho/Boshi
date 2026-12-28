@@ -1,5 +1,6 @@
 package tw.boshi.keyboard;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
@@ -9,6 +10,8 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /** Uses the phone's speech-to-text service; never creates an audio file or sends a chat message. */
 final class VoiceInputController {
@@ -28,32 +31,53 @@ final class VoiceInputController {
  boolean active(){return session.active();}
  boolean processing(){return session.processing();}
 
- void start(){
+ /** True once the speech service reports that the microphone is really open. */
+ boolean hearing(){return session.listening()&&ready;}
+
+ void start(){start(Collections.singletonList(""));}
+ /** services: flattened RecognitionService names in order of preference; "" is the system default. */
+ void start(List<String> services){
   if(active())return;
-  if(!SpeechRecognizer.isRecognitionAvailable(context)){listener.onError("手機未提供語音辨識服務，請先啟用 Google 語音辨識或系統語音服務");return;}
-  final int token=session.start();currentToken=token;
+  boolean named=false;for(String s:services)if(!s.isEmpty())named=true;
+  if(!named&&!SpeechRecognizer.isRecognitionAvailable(context)){listener.onError("手機未提供語音辨識服務，請先啟用 Google 語音辨識或系統語音服務");return;}
+  this.services=new ArrayList<>(services);serviceIndex=0;partial="";
+  currentToken=session.start();open(currentToken);
+ }
+
+ private boolean live(int token,int openedAttempt){return session.current(token)&&openedAttempt==attempt;}
+ private void markReady(){if(!ready){ready=true;arm(45000,this::stop);}}
+
+ private void open(int token){
+  final int opened=++attempt;ready=false;String service=services.get(serviceIndex);
   try{
-   recognizer=SpeechRecognizer.createSpeechRecognizer(context);
+   recognizer=service.isEmpty()?SpeechRecognizer.createSpeechRecognizer(context)
+    :SpeechRecognizer.createSpeechRecognizer(context,ComponentName.unflattenFromString(service));
    recognizer.setRecognitionListener(new RecognitionListener(){
-    public void onReadyForSpeech(Bundle b){if(session.current(token))listener.onState("請開始說話，點 ■ 結束",true,true);}
-    public void onBeginningOfSpeech(){if(session.current(token))listener.onState("正在聆聽，點 ■ 結束",true,true);}
+    public void onReadyForSpeech(Bundle b){if(live(token,opened)&&session.listening()){markReady();listener.onState("麥克風已開啟，請說話",true,true);}}
+    public void onBeginningOfSpeech(){if(live(token,opened)&&session.listening()){markReady();listener.onState("聽到聲音了，說完點 ■",true,true);}}
     public void onRmsChanged(float rms){}
     public void onBufferReceived(byte[] audio){} // Audio is not retained by Boshi.
     public void onEndOfSpeech(){
-     if(!session.current(token))return;
-     session.stop(token);listener.onState("正在轉成文字…",false,true);
+     if(!live(token,opened))return;
+     session.stop(token);listener.onState(partial.isEmpty()?"正在轉成文字…":partial,false,true);
      arm(15000,()->fail(token,"語音辨識逾時，請再試一次"));
     }
-    public void onError(int error){fail(token,errorMessage(error));}
+    public void onError(int error){
+     if(!live(token,opened))return;
+     if(serviceFault(error)&&tryNext(token))return;
+     fail(token,errorMessage(error));
+    }
     public void onResults(Bundle results){
-     if(!session.finish(token))return;
-     String text=firstResult(results);dispose();listener.onState("",false,false);
-     if(text.isEmpty())listener.onError("沒有辨識到文字，請再試一次");else listener.onText(text);
+     if(!live(token,opened))return;
+     String text=firstResult(results);
+     if(text.isEmpty())fail(token,"沒有辨識到文字，請再試一次");else succeed(token,text);
     }
     public void onPartialResults(Bundle results){
-     if(!session.current(token))return;
+     if(!live(token,opened))return;
      String text=firstResult(results);
-     if(!text.isEmpty())listener.onState(text,session.listening(),true);
+     if(text.isEmpty())return;
+     partial=text;if(session.listening())markReady();
+     listener.onState(text,session.listening(),true);
     }
     public void onEvent(int event,Bundle params){}
    });
@@ -62,14 +86,26 @@ final class VoiceInputController {
    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"zh-TW");
    intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
    intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
-   listener.onState("正在啟動語音輸入…",true,true);
-   arm(45000,this::stop);recognizer.startListening(intent);
-  }catch(SecurityException e){fail(token,"請允許 Boshi 使用麥克風後再試一次");}
-  catch(RuntimeException e){fail(token,"無法啟動語音辨識，請檢查手機的語音服務");}
+   listener.onState("正在啟動麥克風…",true,true);
+   arm(6000,()->{if(live(token,opened)&&!tryNext(token))fail(token,"語音服務沒有回應，請確認 Google App 已啟用並允許麥克風");});
+   recognizer.startListening(intent);
+  }catch(SecurityException e){if(!tryNext(token))fail(token,"請允許 Boshi 使用麥克風後再試一次");}
+  catch(RuntimeException e){if(!tryNext(token))fail(token,"無法啟動語音辨識，請檢查手機的語音服務");}
+ }
+ /** Moves to the next speech service, but only while nothing has been heard yet. */
+ private boolean tryNext(int token){
+  if(!session.current(token)||!session.listening()||!partial.isEmpty()||serviceIndex+1>=services.size())return false;
+  serviceIndex++;dispose();open(token);return true;
+ }
+ /** Faults of the service itself, not of the speech or the network. */
+ private static boolean serviceFault(int error){
+  // 4 server, 5 client, 8 busy, 9 permission, 10 too many requests, 11 disconnected, 12/13 language, 14 cannot check
+  return error==4||error==5||error>=8;
  }
 
  void stop(){
   if(!session.listening()||recognizer==null)return;
+  if(!ready){cancel();return;} // the microphone never opened, so there is nothing to wait for
   // The token is captured by the recognizer callbacks; no new session may start while processing.
   final int token=currentToken;
   session.stop(token);
@@ -77,13 +113,18 @@ final class VoiceInputController {
   arm(15000,()->fail(token,"語音辨識逾時，請再試一次"));
   try{recognizer.stopListening();}catch(RuntimeException e){fail(token,"無法完成語音辨識，請再試一次");}
  }
- private int currentToken;
+ private int currentToken,attempt,serviceIndex;private boolean ready;private String partial="";private List<String> services=new ArrayList<>();
 
  void cancel(){
   boolean wasActive=active();session.cancel();dispose();
   if(wasActive)listener.onState("",false,false);
  }
+ private void succeed(int token,String text){
+  if(!session.finish(token))return;
+  dispose();listener.onState("",false,false);listener.onText(text);
+ }
  private void fail(int token,String text){
+  if(!partial.isEmpty()){succeed(token,partial);return;} // keep the words already recognized
   if(!session.finish(token))return;
   dispose();listener.onState("",false,false);listener.onError(text);
  }
@@ -102,13 +143,14 @@ final class VoiceInputController {
  }
  private static String errorMessage(int error){
   switch(error){
-   case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:return "請允許 Boshi 使用麥克風";
+   case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:return "麥克風被擋住，請確認 Boshi 和 Google App 都允許麥克風";
    case SpeechRecognizer.ERROR_NO_MATCH:
    case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:return "沒有聽清楚，請再說一次";
    case SpeechRecognizer.ERROR_NETWORK:
    case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:return "語音服務連線失敗，請檢查網路後重試";
    case SpeechRecognizer.ERROR_AUDIO:return "無法使用麥克風，請確認沒有其他程式正在使用";
    case SpeechRecognizer.ERROR_RECOGNIZER_BUSY:return "手機語音服務忙碌，請稍後再試";
+   case 12:case 13:return "語音服務沒有中文（台灣）語言，請在 Google 語音設定下載";
    default:return "語音辨識失敗（"+error+"），請再試一次";
   }
  }

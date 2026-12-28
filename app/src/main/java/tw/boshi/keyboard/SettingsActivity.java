@@ -35,7 +35,7 @@ public class SettingsActivity extends Activity {
   ScrollView sc=new ScrollView(this);sc.addView(root);setContentView(sc);
   root.addView(text("Boshi 嘸蝦米鍵盤 v"+BuildConfig.VERSION_NAME,26));
   root.addView(text("已內建開源嘸蝦米字碼表，不需要下載或匯入。\n資料來源：jdh8/ibus-boshiamy（GPL 開源資料）。",15));
-  root.addView(text("語音輸入：點鍵盤候選欄右側 🎤 開始，再點 ■ 停止。辨識為文字後填入目前輸入框，請自行確認再送出。手機語音服務可能使用網路；Boshi 不建立錄音檔。",15));
+  root.addView(text("語音輸入：點鍵盤候選欄右側 🎤 開始，再點 ■ 停止。按鈕橘色＝啟動中，紅色＝麥克風已開啟，藍色＝轉成文字中。辨識為文字後填入目前輸入框，請自行確認再送出。手機語音服務可能使用網路；Boshi 不建立錄音檔。",15));
   Button microphone=button("允許語音輸入使用麥克風");root.addView(microphone);
   microphone.setOnClickListener(v->startActivity(new Intent(this,VoicePermissionActivity.class)));
   Button quick=button("常用字串／快捷片語管理");root.addView(quick);

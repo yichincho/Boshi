@@ -92,3 +92,6 @@ A quick-phrase code can be 1–16 letters or 1–16 digits (not mixed). Type the
 
 ## v0.11.6: @ on the number pad
 The number pad now has `@` where `=` was. `=` is on the **符號** page.
+
+## v0.11.7: voice input reliability and key colors
+The voice key is amber while starting, red once the speech service reports that the microphone is open, and blue while converting. Google's speech service is tried first, then the system default, then other installed services, if one fails or does not respond within 6 seconds. If the final result is missing, the words already previewed are inserted. An app refreshing its field, or the cursor moving, no longer cancels dictation; the text goes in at the current cursor. Errors stay in the candidate row until the next key.

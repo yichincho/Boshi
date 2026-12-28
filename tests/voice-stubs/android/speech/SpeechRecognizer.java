@@ -8,6 +8,8 @@ public class SpeechRecognizer {
  public RecognitionListener listener;public Intent intent;public boolean destroyed;
  public static boolean isRecognitionAvailable(Context context){return available;}
  public static SpeechRecognizer createSpeechRecognizer(Context context){last=new SpeechRecognizer();return last;}
+ public String service="";
+ public static SpeechRecognizer createSpeechRecognizer(Context context,ComponentName name){last=new SpeechRecognizer();last.service=name.name;return last;}
  public void setRecognitionListener(RecognitionListener value){listener=value;}
  public void startListening(Intent value){if(deny)throw new SecurityException();intent=value;}
  public void stopListening(){}

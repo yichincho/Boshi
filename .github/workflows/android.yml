@@ -142,6 +142,7 @@ jobs:
             "v0.11.4: ?123 is now a phone-style number pad with + - × ÷ = % beside it (hold × for *, ÷ for /); other symbols are on the 符號 page." \
             "v0.11.5: quick-phrase codes may be all digits, and quick phrases now work in number and phone fields (never in password fields)." \
             "v0.11.6: the number pad has @ instead of =; = is on the 符號 page." \
+            "v0.11.7: voice key colors (amber starting, red microphone on, blue converting); tries Google speech first and falls back to other services; errors stay visible; recognized words are no longer dropped when the app refreshes its field." \
             "" "Built: $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M') (Taipei)" \
             "" "Build source: https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}" \
             > /tmp/boshi-release-notes.txt
