@@ -19,7 +19,7 @@ public class BoshiImeService extends InputMethodService {
  private static final String[] LETTERS={"qwertyuiop","asdfghjkl","zxcvbnm"};
  private static final String[] MARKS={"@#$%&-+()/","*\"':;!?_=~","。、：「」（）"};
  // Number pad rows: two operator keys, three digits, then ⌫ / space / colon on the right.
- private static final String[][] PAD={{"+","−","1","2","3"},{"×","÷","4","5","6"},{"=","%","7","8","9"}};
+ private static final String[][] PAD={{"+","−","1","2","3"},{"×","÷","4","5","6"},{"@","%","7","8","9"}};
  private static final String[] EMOJIS={"👍","👏","🎉","❤️","😊","🙏","💪","😂"};
  private LinearLayout root,bar,keys;private TextView preedit;private final StringBuilder buffer=new StringBuilder();private CodeDecoder decoder;private List<String> candidates=new ArrayList<>();private int epoch=0;private boolean secure=false,passwordField=false,numberShortcuts=false,symbols=false,marks=false,english=false,shift=false;
  private final Handler handler=new Handler(android.os.Looper.getMainLooper());private Runnable repeat;
@@ -131,7 +131,7 @@ public class BoshiImeService extends InputMethodService {
  private void lettersKey(LinearLayout line,float weight){addKey(line,"ABC",()->{symbols=false;buildKeys();},weight,true);}
  private void enterKey(LinearLayout line,float weight){TextView enter=addKey(line,"↵",this::enter,weight,true);enter.setTextColor(0xffffffff);enter.setBackground(keyDrawable(accent,keyPressed));}
 
- /** Phone-style 3x3 digits with + − × ÷ = % on the left; the other symbols are on the 符號 page. */
+ /** Phone-style 3x3 digits with + − × ÷ @ % on the left; the other symbols are on the 符號 page. */
  private void buildNumberPad(){
   float op=0.8f,digit=1.3f,side=1.1f;
   for(int r=0;r<PAD.length;r++){

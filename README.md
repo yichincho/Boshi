@@ -89,3 +89,6 @@ On Android 15 and later the keyboard is drawn behind the system navigation bar, 
 
 ## v0.11.5: numeric quick-phrase codes
 A quick-phrase code can be 1–16 letters or 1–16 digits (not mixed). Type the digits, in Chinese or English mode, and tap the **📌** candidate: the digits are replaced by the phrase. Only the whole number before the cursor matches, so code `12` does not appear inside `512`. Quick phrases, letter codes included, now also work in number and phone fields; password and PIN fields still show none. An app that accepts only digits may still reject other characters in the phrase.
+
+## v0.11.6: @ on the number pad
+The number pad now has `@` where `=` was. `=` is on the **符號** page.
