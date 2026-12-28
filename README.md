@@ -86,3 +86,6 @@ On Android 15 and later the keyboard is drawn behind the system navigation bar, 
 
 ## v0.11.4: number pad
 **?123** now opens a 3×3 number pad (1 2 3 on top) with `+` `−` `×` `÷` `=` `%` on the left. `−` types an ASCII `-`; long-press `×` for `*` and `÷` for `/`. The emoji row stays on top. **符號** opens a second page with the remaining symbols and full-width punctuation; **123** returns to the pad and **ABC** to the letters.
+
+## v0.11.5: numeric quick-phrase codes
+A quick-phrase code can be 1–16 letters or 1–16 digits (not mixed). Type the digits, in Chinese or English mode, and tap the **📌** candidate: the digits are replaced by the phrase. Only the whole number before the cursor matches, so code `12` does not appear inside `512`. Quick phrases, letter codes included, now also work in number and phone fields; password and PIN fields still show none. An app that accepts only digits may still reject other characters in the phrase.

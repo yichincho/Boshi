@@ -15,6 +15,14 @@ final class InputRules {
    .limit(6).count() > 5;
  }
 
+ /** The whole run of ASCII digits right before the cursor, so code 12 does not match inside 512. */
+ static String trailingDigits(String text) {
+  if (text == null) return "";
+  int start = text.length();
+  while (start > 0 && text.charAt(start - 1) >= '0' && text.charAt(start - 1) <= '9') start--;
+  return text.substring(start);
+ }
+
  /** Earlier sentences must not make a new short sentence eligible for AI. */
  static String sentence(String text) {
   if (text == null) return "";

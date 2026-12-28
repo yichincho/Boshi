@@ -27,7 +27,7 @@ final class QuickPhraseBook {
  private static Entry validated(String id,String code,String name,String text){
   code=normalize(code);name=name==null?"":name.trim();
   if(id==null||id.isEmpty()||id.length()>128)throw new IllegalArgumentException("片語識別資料無效");
-  if(!code.matches("[a-z]{1,16}"))throw new IllegalArgumentException("快捷字碼請使用 1～16 個英文字母");
+  if(!code.matches("[a-z]{1,16}|[0-9]{1,16}"))throw new IllegalArgumentException("快捷字碼請使用 1～16 個英文字母，或 1～16 個數字（不能混用）");
   if(name.length()>60)throw new IllegalArgumentException("名稱最多 60 個字元");
   if(text==null||text.trim().isEmpty())throw new IllegalArgumentException("請輸入完整字串內容");
   if(text.length()>MAX_TEXT)throw new IllegalArgumentException("內容最多 10,000 個字元");
@@ -49,7 +49,7 @@ final class QuickPhraseBook {
   * A header is "=== " + code + optional name; the following lines are the content.
   * Content lines starting with "=== " are written with a leading "\" and read back without it.
   */
- private static final java.util.regex.Pattern HEADER=java.util.regex.Pattern.compile("^=== ([A-Za-z]{1,16})(?: +(.*))?$");
+ private static final java.util.regex.Pattern HEADER=java.util.regex.Pattern.compile("^=== ([A-Za-z]{1,16}|[0-9]{1,16})(?: +(.*))?$");
  private static final java.util.regex.Pattern ESCAPED=java.util.regex.Pattern.compile("^\\\\+=== ");
  String exportText(){
   StringBuilder out=new StringBuilder();
@@ -78,7 +78,7 @@ final class QuickPhraseBook {
     }
     if(i<lines.length){code=m.group(1);name=m.group(2)==null?"":m.group(2);body=new StringBuilder();bodyLines=0;headerLine=i+1;}
    }else if(lines[i].startsWith("=== ")){
-    throw new IllegalArgumentException("第 "+(i+1)+" 行：標題格式應為「=== 字碼 名稱」，字碼是 1～16 個英文字母");
+    throw new IllegalArgumentException("第 "+(i+1)+" 行：標題格式應為「=== 字碼 名稱」，字碼是 1～16 個英文字母或數字，不能混用");
    }else if(code==null){
     if(!lines[i].trim().isEmpty())throw new IllegalArgumentException("第 "+(i+1)+" 行：找不到「=== 字碼 名稱」開頭");
    }else{
