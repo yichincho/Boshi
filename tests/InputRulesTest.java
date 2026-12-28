@@ -16,7 +16,10 @@ public class InputRulesTest {
   check(!InputRules.useAi(null),"missing context stays local");
   check(!InputRules.useAi("𠀀𠀀𠀀𠀀𠀀"),"supplementary Han count once each");
   check(InputRules.useAi("𠀀𠀀𠀀𠀀𠀀𠀀"),"six supplementary Han enable AI");
-  System.out.println("PASS: 14 input-rule checks");
+  check("12".equals(InputRules.trailingDigits("地址12")),"digits before the cursor form a numeric code");
+  check("512".equals(InputRules.trailingDigits("512")),"a longer number is read whole");
+  check(InputRules.trailingDigits("12 ").isEmpty()&&InputRules.trailingDigits("12a").isEmpty()&&InputRules.trailingDigits(null).isEmpty(),"digits must end at the cursor");
+  System.out.println("PASS: 17 input-rule checks");
  }
  private static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
 }

@@ -21,7 +21,7 @@ public class BoshiImeService extends InputMethodService {
  // Number pad rows: two operator keys, three digits, then ⌫ / space / colon on the right.
  private static final String[][] PAD={{"+","−","1","2","3"},{"×","÷","4","5","6"},{"=","%","7","8","9"}};
  private static final String[] EMOJIS={"👍","👏","🎉","❤️","😊","🙏","💪","😂"};
- private LinearLayout root,bar,keys;private TextView preedit;private final StringBuilder buffer=new StringBuilder();private CodeDecoder decoder;private List<String> candidates=new ArrayList<>();private int epoch=0;private boolean secure=false,symbols=false,marks=false,english=false,shift=false;
+ private LinearLayout root,bar,keys;private TextView preedit;private final StringBuilder buffer=new StringBuilder();private CodeDecoder decoder;private List<String> candidates=new ArrayList<>();private int epoch=0;private boolean secure=false,passwordField=false,numberShortcuts=false,symbols=false,marks=false,english=false,shift=false;
  private final Handler handler=new Handler(android.os.Looper.getMainLooper());private Runnable repeat;
  private final Runnable predictTask=this::predict;private final Map<String,List<String>> predictCache=new LinkedHashMap<String,List<String>>(){protected boolean removeEldestEntry(Map.Entry<String,List<String>> e){return size()>30;}};
  private int keyBg,keyFn,keyPressed,keyText,barText,accent;private int keyHeight;
@@ -183,10 +183,14 @@ public class BoshiImeService extends InputMethodService {
   del.setOnTouchListener((v,e)->{if((e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL)&&repeat!=null){handler.removeCallbacks(repeat);repeat=null;}return false;});
  }
 
- @Override public void onStartInput(EditorInfo info,boolean restarting){super.onStartInput(info,restarting);cancelVoice();int variation=info.inputType&android.text.InputType.TYPE_MASK_VARIATION;secure=variation==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD||variation==android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD;int cls=info.inputType&android.text.InputType.TYPE_MASK_CLASS;if(cls==android.text.InputType.TYPE_CLASS_NUMBER||cls==android.text.InputType.TYPE_CLASS_PHONE)secure=true;noLearn=(info.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0;lastWord="";handler.removeCallbacks(predictTask);buffer.setLength(0);epoch++;refresh();}
+ @Override public void onStartInput(EditorInfo info,boolean restarting){super.onStartInput(info,restarting);cancelVoice();int variation=info.inputType&android.text.InputType.TYPE_MASK_VARIATION;secure=variation==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD||variation==android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD;int cls=info.inputType&android.text.InputType.TYPE_MASK_CLASS;if(cls==android.text.InputType.TYPE_CLASS_NUMBER||cls==android.text.InputType.TYPE_CLASS_PHONE)secure=true;
+  // Number and phone fields stay out of AI, voice and learning, but the user's own shortcuts work there.
+  passwordField=cls==android.text.InputType.TYPE_CLASS_NUMBER?variation==android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
+   :cls==android.text.InputType.TYPE_CLASS_TEXT&&(variation==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+  noLearn=(info.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0;lastWord="";handler.removeCallbacks(predictTask);buffer.setLength(0);epoch++;refresh();}
  private void type(char c){
   cancelVoice();
-  if(english){InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.commitText(String.valueOf(shift?Character.toUpperCase(c):c),1);return;} // ⇪ stays on until tapped again
+  if(english){InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.commitText(String.valueOf(shift?Character.toUpperCase(c):c),1);if(numberShortcuts)refresh();return;} // ⇪ stays on until tapped again
   if(buffer.length()<48)buffer.append(c);refresh();}
 
  /** 中/英 key: English types letters straight into the field; pending Boshiamy codes are committed first. */
@@ -242,6 +246,7 @@ public class BoshiImeService extends InputMethodService {
    if(manual)Toast.makeText(this,"點選 📌 片語名稱即可插入完整原文",Toast.LENGTH_SHORT).show();
    return;
   }
+  if(!composing&&!manual&&numberShortcuts)return; // keep the 📌 candidates visible
   // With pending codes, AI suggests complete replacements; otherwise it suggests continuations.
   final String text=composing?composedText():beforeCursor();
   if(!InputRules.useAi(text)){
@@ -292,7 +297,7 @@ public class BoshiImeService extends InputMethodService {
   else symbol(mark);
  }
  private void symbol(String s){cancelVoice();if(english){commitPlain(s);return;}if(buffer.length()>0){String w=candidates.isEmpty()?buffer.toString():candidates.get(0);if(!candidates.isEmpty())learn(buffer.toString(),w);lastWord="";commit(w+s);}else{lastWord="";commit(s);}}
- private void commitPlain(String s){InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.commitText(s,1);}
+ private void commitPlain(String s){InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.commitText(s,1);refresh();}
  private void space(){cancelVoice();if(english){commitPlain(" ");return;}if(buffer.length()>0){if(candidates.isEmpty()){lastWord="";commit(buffer.toString());}else{String w=candidates.get(0);learn(buffer.toString(),w);commit(w);}}else{lastWord="";commit(" ");}}
  private void enter(){cancelVoice();if(buffer.length()>0)space();lastWord="";InputConnection ic=getCurrentInputConnection();if(ic!=null){ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_ENTER));ic.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_ENTER));}}
 
@@ -328,14 +333,21 @@ public class BoshiImeService extends InputMethodService {
    bar.addView(t,new LinearLayout.LayoutParams(-2,-1));
   }
  }
- private void refresh(){handler.removeCallbacks(predictTask);if(preedit==null||decoder==null)return;epoch++;String raw=buffer.toString();preedit.setText(raw);preedit.setVisibility(raw.isEmpty()?View.GONE:View.VISIBLE);candidates=decoder.decode(raw);if(dict!=null&&getSharedPreferences("config",MODE_PRIVATE).getBoolean("learn",true))candidates=dict.preferred(raw,candidates);bar.removeAllViews();if(raw.isEmpty()){
+ private void refresh(){handler.removeCallbacks(predictTask);if(preedit==null||decoder==null)return;epoch++;String raw=buffer.toString();preedit.setText(raw);preedit.setVisibility(raw.isEmpty()?View.GONE:View.VISIBLE);candidates=decoder.decode(raw);if(dict!=null&&getSharedPreferences("config",MODE_PRIVATE).getBoolean("learn",true))candidates=dict.preferred(raw,candidates);bar.removeAllViews();numberShortcuts=false;if(raw.isEmpty()){
+  String digits=typedDigits();
+  List<QuickPhraseBook.Entry> numbered=digits.isEmpty()?Collections.emptyList():quickPhrases.matches(digits);
+  if(!numbered.isEmpty()){
+   numberShortcuts=true;
+   for(QuickPhraseBook.Entry entry:numbered)quickPhraseCandidate(entry,numbered.size()>1,digits);
+   return;
+  }
   List<String> local=localSuggestions();
   if(!local.isEmpty())showPredictions(local);
   else bar.addView(label(english?"英文模式 · 點左下角「英」切回嘸蝦米":beforeCursor().isEmpty()?"輸入字碼開始打字":"暫無接續詞，請繼續輸入字碼"),new LinearLayout.LayoutParams(-2,-1));
   return;
  }
- List<QuickPhraseBook.Entry> shortcuts=secure||english?Collections.emptyList():quickPhrases.matches(raw);
- for(QuickPhraseBook.Entry shortcut:shortcuts)quickPhraseCandidate(shortcut,shortcuts.size()>1);
+ List<QuickPhraseBook.Entry> shortcuts=passwordField||english?Collections.emptyList():quickPhrases.matches(raw);
+ for(QuickPhraseBook.Entry shortcut:shortcuts)quickPhraseCandidate(shortcut,shortcuts.size()>1,"");
  if(candidates.isEmpty()&&shortcuts.isEmpty())bar.addView(label("未匹配字碼；空白鍵輸出英文"),new LinearLayout.LayoutParams(-2,-1));
  for(int i=0;i<candidates.size();i++)candidate(candidates.get(i),i==0,raw);
  if(shortcuts.isEmpty()&&InputRules.useAi(composedText()))schedulePredict();
@@ -344,7 +356,14 @@ public class BoshiImeService extends InputMethodService {
   try{quickPhrases=new QuickPhraseStore(this).load();}
   catch(IllegalArgumentException e){quickPhrases=new QuickPhraseBook();Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
  }
- private void quickPhraseCandidate(QuickPhraseBook.Entry entry,boolean multiple){
+ /** Digits go straight into the field, so a numeric code is read back from the text before the cursor. */
+ private String typedDigits(){
+  if(passwordField||quickPhrases.entries().isEmpty())return "";
+  InputConnection ic=getCurrentInputConnection();CharSequence cs=ic==null?null:ic.getTextBeforeCursor(17,0);
+  return InputRules.trailingDigits(cs==null?"":cs.toString());
+ }
+ /** typed: digits already in the field that the phrase replaces; empty for a pending letter code. */
+ private void quickPhraseCandidate(QuickPhraseBook.Entry entry,boolean multiple,String typed){
   String title=entry.name+(multiple?" · "+entry.preview(16):"");
   TextView item=label("📌 "+title);item.setTextSize(19);item.setTextColor(accent);
   item.setBackground(keyDrawable(0x00000000,keyPressed));item.setContentDescription("常用字串："+title+"，點選插入完整內容");
@@ -352,7 +371,10 @@ public class BoshiImeService extends InputMethodService {
   item.setOnClickListener(v->{
    cancelVoice();handler.removeCallbacks(predictTask);epoch++;
    InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-   ic.commitText(entry.text,1);buffer.setLength(0);lastWord="";
+   if(!typed.isEmpty()&&!typed.equals(typedDigits())){refresh();return;} // the cursor moved; delete nothing
+   ic.beginBatchEdit();
+   if(!typed.isEmpty())ic.deleteSurroundingText(typed.length(),0);
+   ic.commitText(entry.text,1);ic.endBatchEdit();buffer.setLength(0);lastWord="";
    // Literal snippets do not enter learned picks/habits or trigger an AI request.
    refresh();
   });

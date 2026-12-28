@@ -41,7 +41,12 @@ public class QuickPhraseBookTest {
   check(legacy.matches("sub").size()==2,"legacy dictionary can add same code after upgrade");
   QuickPhraseBook migrated=QuickPhraseBook.decode(legacy.encode());
   check(migrated.get(legacyId)!=null&&migrated.matches("sub").size()==2,"migrated IDs and siblings survive version 2 persistence");
-  fails(()->book.save(null,"a1","","內容"),"invalid letter code rejected");
+  fails(()->book.save(null,"a1","","內容"),"mixed letter and digit code rejected");
+  QuickPhraseBook digits=new QuickPhraseBook();digits.save(null,"01","電話","0212345678");
+  check(digits.matches("01").size()==1&&digits.matches("1").isEmpty(),"numeric code keeps leading zeros");
+  check(QuickPhraseBook.decode(digits.encode()).matches("01").size()==1,"numeric code survives storage");
+  QuickPhraseBook digitCopy=new QuickPhraseBook();
+  check(digitCopy.importText(digits.exportText())==1&&digitCopy.matches("01").get(0).text.equals("0212345678"),"numeric code survives text backup");
   fails(()->book.save(null,"abc",""," \n "),"empty content rejected");
   fails(()->book.save(null,"abc","","字".repeat(10001)),"oversized paragraph rejected");
   check(QuickPhraseBook.decode("").entries().isEmpty(),"new install starts empty");

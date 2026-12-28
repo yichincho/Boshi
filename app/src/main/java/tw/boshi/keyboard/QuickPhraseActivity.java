@@ -89,7 +89,7 @@ public class QuickPhraseActivity extends Activity {
  }
  private void edit(QuickPhraseBook.Entry entry){
   LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(18),0,dp(18),dp(12));
-  EditText code=field(form,"快捷字碼（1～16 個英文字母，以英文模式輸入）",16,false,entry==null?"":entry.code);
+  EditText code=field(form,"快捷字碼（1～16 個英文字母，或 1～16 個數字，不能混用）",16,false,entry==null?"":entry.code);
   EditText name=field(form,"候選欄顯示名稱（例如：地址、回覆訊息）",60,false,entry==null?"":entry.name);
   EditText content=field(form,"完整內容（可輸入整段文字與換行，最多 10,000 字元）",QuickPhraseBook.MAX_TEXT,true,entry==null?"":entry.text);
   ScrollView scroll=new ScrollView(this);scroll.addView(form);
