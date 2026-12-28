@@ -28,7 +28,7 @@ public class QuickPhraseActivity extends Activity {
  private void toast(String value){Toast.makeText(this,value,Toast.LENGTH_LONG).show();}
  private void render(){
   root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(20),dp(16),dp(20),dp(24));
-  ScrollView scroll=new ScrollView(this);scroll.addView(root);setContentView(scroll);
+  ScrollView scroll=new ScrollView(this);scroll.addView(root);setContentView(scroll);ScreenInsets.apply(this,scroll);
   root.addView(text("常用字串／快捷片語",25));
   root.addView(text("在中文鍵盤輸入快捷字碼，點選候選欄的 📌 名稱，即可插入完整內容。同一字碼可儲存多筆內容，支援標點與換行，不使用 AI 改寫。空白鍵仍使用一般嘸蝦米候選。",15));
   Button add=button("＋ 新增常用字串");root.addView(add);add.setOnClickListener(v->edit(null));
