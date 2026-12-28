@@ -25,7 +25,7 @@ public class BoshiImeService extends InputMethodService {
  private final Handler handler=new Handler(android.os.Looper.getMainLooper());private Runnable repeat;
  private final Runnable predictTask=this::predict;private final Map<String,List<String>> predictCache=new LinkedHashMap<String,List<String>>(){protected boolean removeEldestEntry(Map.Entry<String,List<String>> e){return size()>30;}};
  private int keyBg,keyFn,keyPressed,keyText,barText,accent;private int keyHeight;
- private QuickPhraseBook quickPhrases=new QuickPhraseBook();private UserDict dict;private OfflineSuggestions offline;private Homophones homophones=new Homophones();private TextView voiceKey;private VoiceInputController voice;private InputConnection voiceTarget;private String lastWord="";private boolean noLearn=false;
+ private QuickPhraseBook quickPhrases=new QuickPhraseBook();private UserDict dict;private OfflineSuggestions offline;private Homophones homophones=new Homophones();private TextView voiceKey;private VoiceInputController voice;private String lastWord="";private boolean noLearn=false;
 
  private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
  private TextView label(String s){TextView t=new TextView(this);t.setText(s);t.setTextSize(15);t.setTextColor(barText);t.setPadding(dp(10),0,dp(10),0);t.setGravity(Gravity.CENTER_VERTICAL);return t;}
@@ -77,15 +77,17 @@ public class BoshiImeService extends InputMethodService {
   top.addView(voiceKey,new LinearLayout.LayoutParams(dp(48),-1));voiceKey.setOnClickListener(v->toggleVoice());
   if(voice==null)voice=new VoiceInputController(this,new VoiceInputController.Listener(){
    public void onState(String text,boolean listening,boolean active){
-    if(voiceKey!=null){voiceKey.setText(active?(listening?"■":"…"):"🎤");voiceKey.setContentDescription(active?(listening?"停止語音輸入":"正在辨識語音"):"開始語音輸入");}
+    if(voiceKey!=null){voiceKey.setText(active?(listening?"■":"…"):"🎤");voiceKey.setContentDescription(active?(listening?"停止語音輸入":"正在辨識語音"):"開始語音輸入");paintVoiceKey(active);}
     if(active){bar.removeAllViews();bar.addView(label(text),new LinearLayout.LayoutParams(-2,-1));}
     else refresh();
    }
    public void onText(String text){
-    InputConnection target=voiceTarget;voiceTarget=null;
-    if(target!=null&&target==getCurrentInputConnection()&&!secure){lastWord="";commit(text);}
+    // Leaving the field cancels the session, so a live result always belongs to the current field.
+    if(secure)return;
+    if(getCurrentInputConnection()==null){voiceError("輸入框已關閉，文字沒有填入");return;}
+    lastWord="";commit(text);
    }
-   public void onError(String message){voiceTarget=null;Toast.makeText(BoshiImeService.this,message,Toast.LENGTH_LONG).show();}
+   public void onError(String message){voiceError(message);}
   });
   keys=new LinearLayout(this);keys.setOrientation(LinearLayout.VERTICAL);root.addView(keys);
   loadQuickPhrases();buildKeys();refresh();return root;
@@ -183,11 +185,11 @@ public class BoshiImeService extends InputMethodService {
   del.setOnTouchListener((v,e)->{if((e.getAction()==MotionEvent.ACTION_UP||e.getAction()==MotionEvent.ACTION_CANCEL)&&repeat!=null){handler.removeCallbacks(repeat);repeat=null;}return false;});
  }
 
- @Override public void onStartInput(EditorInfo info,boolean restarting){super.onStartInput(info,restarting);cancelVoice();int variation=info.inputType&android.text.InputType.TYPE_MASK_VARIATION;secure=variation==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD||variation==android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD;int cls=info.inputType&android.text.InputType.TYPE_MASK_CLASS;if(cls==android.text.InputType.TYPE_CLASS_NUMBER||cls==android.text.InputType.TYPE_CLASS_PHONE)secure=true;
+ @Override public void onStartInput(EditorInfo info,boolean restarting){super.onStartInput(info,restarting);if(!restarting)cancelVoice();int variation=info.inputType&android.text.InputType.TYPE_MASK_VARIATION;secure=variation==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD||variation==android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD;int cls=info.inputType&android.text.InputType.TYPE_MASK_CLASS;if(cls==android.text.InputType.TYPE_CLASS_NUMBER||cls==android.text.InputType.TYPE_CLASS_PHONE)secure=true;
   // Number and phone fields stay out of AI, voice and learning, but the user's own shortcuts work there.
   passwordField=cls==android.text.InputType.TYPE_CLASS_NUMBER?variation==android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD
    :cls==android.text.InputType.TYPE_CLASS_TEXT&&(variation==android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD||variation==android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-  noLearn=(info.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0;lastWord="";handler.removeCallbacks(predictTask);buffer.setLength(0);epoch++;refresh();}
+  noLearn=(info.imeOptions&EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING)!=0;lastWord="";handler.removeCallbacks(predictTask);buffer.setLength(0);epoch++;if(secure)cancelVoice();refresh();}
  private void type(char c){
   cancelVoice();
   if(english){InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.commitText(String.valueOf(shift?Character.toUpperCase(c):c),1);if(numberShortcuts)refresh();return;} // ⇪ stays on until tapped again
@@ -227,7 +229,7 @@ public class BoshiImeService extends InputMethodService {
  private boolean autoPredict(){return !secure&&!english&&getSharedPreferences("config",MODE_PRIVATE).getBoolean("auto_predict",true);}
 
  /** After a pick, wait briefly so quick typing does not send one request per character. */
- private void schedulePredict(){handler.removeCallbacks(predictTask);if(autoPredict())handler.postDelayed(predictTask,400);}
+ private void schedulePredict(){handler.removeCallbacks(predictTask);if(autoPredict()&&(voice==null||!voice.active()))handler.postDelayed(predictTask,400);}
 
  /** The current sentence only; earlier sentences do not satisfy the six-character gate. */
  private String beforeCursor(){
@@ -333,7 +335,7 @@ public class BoshiImeService extends InputMethodService {
    bar.addView(t,new LinearLayout.LayoutParams(-2,-1));
   }
  }
- private void refresh(){handler.removeCallbacks(predictTask);if(preedit==null||decoder==null)return;epoch++;String raw=buffer.toString();preedit.setText(raw);preedit.setVisibility(raw.isEmpty()?View.GONE:View.VISIBLE);candidates=decoder.decode(raw);if(dict!=null&&getSharedPreferences("config",MODE_PRIVATE).getBoolean("learn",true))candidates=dict.preferred(raw,candidates);bar.removeAllViews();numberShortcuts=false;if(raw.isEmpty()){
+ private void refresh(){handler.removeCallbacks(predictTask);if(preedit==null||decoder==null||(voice!=null&&voice.active()))return;epoch++;String raw=buffer.toString();preedit.setText(raw);preedit.setVisibility(raw.isEmpty()?View.GONE:View.VISIBLE);candidates=decoder.decode(raw);if(dict!=null&&getSharedPreferences("config",MODE_PRIVATE).getBoolean("learn",true))candidates=dict.preferred(raw,candidates);bar.removeAllViews();numberShortcuts=false;if(raw.isEmpty()){
   String digits=typedDigits();
   List<QuickPhraseBook.Entry> numbered=digits.isEmpty()?Collections.emptyList():quickPhrases.matches(digits);
   if(!numbered.isEmpty()){
@@ -398,14 +400,35 @@ public class BoshiImeService extends InputMethodService {
    catch(RuntimeException e){Toast.makeText(this,"請開啟 Boshi 設定允許麥克風權限",Toast.LENGTH_LONG).show();}
    return;
   }
-  voiceTarget=getCurrentInputConnection();if(voiceTarget==null)return;
-  handler.removeCallbacks(predictTask);epoch++;voice.start();
+  if(getCurrentInputConnection()==null){voiceError("請先點一下輸入框，再點 🎤");return;}
+  handler.removeCallbacks(predictTask);epoch++;voice.start(speechServices());
  }
- private void cancelVoice(){voiceTarget=null;if(voice!=null)voice.cancel();}
- @Override public void onUpdateSelection(int oldStart,int oldEnd,int newStart,int newEnd,int candidatesStart,int candidatesEnd){
-  super.onUpdateSelection(oldStart,oldEnd,newStart,newEnd,candidatesStart,candidatesEnd);
-  if(voice!=null&&voice.active()&&(oldStart!=newStart||oldEnd!=newEnd))cancelVoice();
+ /** Google's service first, then the system default, then any other installed one. */
+ private List<String> speechServices(){
+  List<String> google=new ArrayList<>(),others=new ArrayList<>();
+  try{
+   for(android.content.pm.ResolveInfo r:getPackageManager().queryIntentServices(new android.content.Intent(android.speech.RecognitionService.SERVICE_INTERFACE),0)){
+    if(r.serviceInfo==null)continue;
+    String name=new android.content.ComponentName(r.serviceInfo.packageName,r.serviceInfo.name).flattenToString();
+    if(r.serviceInfo.packageName.equals("com.google.android.googlequicksearchbox"))google.add(name);else others.add(name);
+   }
+  }catch(RuntimeException ignored){}
+  List<String> all=new ArrayList<>(google);
+  if(android.speech.SpeechRecognizer.isRecognitionAvailable(this)||(google.isEmpty()&&others.isEmpty()))all.add("");
+  all.addAll(others);return all;
  }
+ /** Amber: opening; red: the microphone is really on; blue: turning speech into text. */
+ private void paintVoiceKey(boolean active){
+  if(!active){voiceKey.setTextColor(accent);voiceKey.setBackground(keyDrawable(keyFn,keyPressed));return;}
+  voiceKey.setTextColor(0xffffffff);
+  voiceKey.setBackground(keyDrawable(voice.processing()?0xff1a73e8:voice.hearing()?0xffd93025:0xffb06000,keyPressed));
+ }
+ /** Stays in the candidate row until the next key, because some phones hide a keyboard's toasts. */
+ private void voiceError(String message){
+  if(bar==null)return;
+  bar.removeAllViews();TextView t=label("⚠ "+message);t.setTextColor(accent);bar.addView(t,new LinearLayout.LayoutParams(-2,-1));
+ }
+ private void cancelVoice(){if(voice!=null)voice.cancel();}
  @Override public void onFinishInputView(boolean finishingInput){cancelVoice();handler.removeCallbacks(predictTask);epoch++;super.onFinishInputView(finishingInput);}
  @Override public void onDestroy(){cancelVoice();handler.removeCallbacks(predictTask);super.onDestroy();}
  @Override public void onFinishInput(){
