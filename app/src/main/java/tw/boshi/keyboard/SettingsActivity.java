@@ -14,7 +14,7 @@ public class SettingsActivity extends Activity {
  static final String[] DEFAULT_MODELS={"","gemini-3.8-flash","z-ai/glm-5.3-flash"};
  static final int[] KEY_HEIGHTS={48,56,64};
  private EditText key,model;
- private Button pick;
+ private Button pick,microphone;
  private TextView status,keyHint;
  private SharedPreferences p;
  private SecureKeyStore store;
@@ -28,16 +28,29 @@ public class SettingsActivity extends Activity {
   return m.isEmpty()||AiClient.RETIRED.contains(m)?DEFAULT_MODELS[provider]:m;
  }
 
+ private boolean microphoneAllowed(){return checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==android.content.pm.PackageManager.PERMISSION_GRANTED;}
+ /** Shows the permission as it is now, including after returning from the permission dialog or system settings. */
+ @Override protected void onResume(){
+  super.onResume();
+  boolean ok=microphoneAllowed();
+  microphone.setText(ok?"✓ 麥克風權限已開啟":"麥克風權限未開啟，點這裡允許");
+  microphone.setTextColor(0xffffffff);
+  microphone.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ok?0xff188038:0xffb06000));
+ }
+
  @Override public void onCreate(Bundle b) {
   super.onCreate(b);
   p=getSharedPreferences("config",MODE_PRIVATE);store=new SecureKeyStore(this);provider=p.getInt("provider",0);
   LinearLayout root=new LinearLayout(this);root.setPadding(dp(20),dp(16),dp(20),dp(32));root.setOrientation(LinearLayout.VERTICAL);
-  ScrollView sc=new ScrollView(this);sc.addView(root);setContentView(sc);
+  ScrollView sc=new ScrollView(this);sc.addView(root);setContentView(sc);ScreenInsets.apply(this,sc);
   root.addView(text("Boshi 嘸蝦米鍵盤 v"+BuildConfig.VERSION_NAME,26));
   root.addView(text("已內建開源嘸蝦米字碼表，不需要下載或匯入。\n資料來源：jdh8/ibus-boshiamy（GPL 開源資料）。",15));
-  root.addView(text("語音輸入：點鍵盤候選欄右側 🎤 開始，再點 ■ 停止。按鈕橘色＝啟動中，紅色＝麥克風已開啟，藍色＝轉成文字中。辨識為文字後填入目前輸入框，請自行確認再送出。手機語音服務可能使用網路；Boshi 不建立錄音檔。",15));
-  Button microphone=button("允許語音輸入使用麥克風");root.addView(microphone);
-  microphone.setOnClickListener(v->startActivity(new Intent(this,VoicePermissionActivity.class)));
+  root.addView(text("語音輸入：點鍵盤候選欄右側 🎤 開始，再點 ■ 停止。鍵盤上的 🎤 會變色：橘色＝啟動中，紅色＝麥克風已開啟，藍色＝轉成文字中。辨識為文字後填入目前輸入框，請自行確認再送出。手機語音服務可能使用網路；Boshi 不建立錄音檔。",15));
+  microphone=button("");root.addView(microphone);
+  microphone.setOnClickListener(v->{
+   if(microphoneAllowed())toast("麥克風已允許。請到輸入框，點鍵盤右上角的 🎤 開始說話");
+   else startActivity(new Intent(this,VoicePermissionActivity.class));
+  });
   Button quick=button("常用字串／快捷片語管理");root.addView(quick);
   quick.setOnClickListener(v->startActivity(new Intent(this,QuickPhraseActivity.class)));
   status=text("正在檢查內建字碼表…",17);status.setPadding(0,dp(12),0,dp(12));root.addView(status);
