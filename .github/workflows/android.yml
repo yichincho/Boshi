@@ -76,12 +76,13 @@ jobs:
       - name: Test input rules
         run: |
           mkdir -p /tmp/boshi-tests
-          javac -d /tmp/boshi-tests app/src/main/java/tw/boshi/keyboard/InputRules.java app/src/main/java/tw/boshi/keyboard/OfflineSuggestions.java tests/InputRulesTest.java tests/OfflineSuggestionsTest.java app/src/main/java/tw/boshi/keyboard/VoiceInputSession.java tests/VoiceInputSessionTest.java app/src/main/java/tw/boshi/keyboard/QuickPhraseBook.java tests/QuickPhraseBookTest.java app/src/main/java/tw/boshi/keyboard/Homophones.java tests/HomophonesTest.java
+          javac -d /tmp/boshi-tests app/src/main/java/tw/boshi/keyboard/InputRules.java app/src/main/java/tw/boshi/keyboard/OfflineSuggestions.java tests/InputRulesTest.java tests/OfflineSuggestionsTest.java app/src/main/java/tw/boshi/keyboard/VoiceInputSession.java tests/VoiceInputSessionTest.java app/src/main/java/tw/boshi/keyboard/QuickPhraseBook.java tests/QuickPhraseBookTest.java app/src/main/java/tw/boshi/keyboard/Homophones.java tests/HomophonesTest.java app/src/main/java/tw/boshi/keyboard/ClipboardRules.java tests/ClipboardRulesTest.java
           java -cp /tmp/boshi-tests tw.boshi.keyboard.InputRulesTest
           java -cp /tmp/boshi-tests tw.boshi.keyboard.OfflineSuggestionsTest app/src/main/assets/offline_phrases.txt
           java -cp /tmp/boshi-tests tw.boshi.keyboard.VoiceInputSessionTest
           java -cp /tmp/boshi-tests tw.boshi.keyboard.QuickPhraseBookTest
           java -cp /tmp/boshi-tests tw.boshi.keyboard.HomophonesTest app/src/main/assets/homophones.tsv
+          java -cp /tmp/boshi-tests tw.boshi.keyboard.ClipboardRulesTest
           mkdir -p /tmp/boshi-voice-tests
           javac -d /tmp/boshi-voice-tests $(find tests/voice-stubs -name '*.java') app/src/main/java/tw/boshi/keyboard/VoiceInputSession.java app/src/main/java/tw/boshi/keyboard/VoiceInputController.java tests/VoiceInputControllerTest.java
           java -cp /tmp/boshi-voice-tests tw.boshi.keyboard.VoiceInputControllerTest
@@ -144,6 +145,7 @@ jobs:
             "v0.11.6: the number pad has @ instead of =; = is on the 符號 page." \
             "v0.11.7: voice key colors (amber starting, red microphone on, blue converting); tries Google speech first and falls back to other services; errors stay visible; recognized words are no longer dropped when the app refreshes its field." \
             "v0.11.8: the microphone button in Boshi settings is green when permission is on and amber when it is off; settings screens no longer overlap the status bar." \
+            "v0.12.0: keyboard toolbar adds clipboard and settings icons; recent screenshots appear as a one-tap thumbnail chip on the top bar and inside the clipboard panel to attach directly into Gemini and other image-capable fields." \
             "" "Built: $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M') (Taipei)" \
             "" "Build source: https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}" \
             > /tmp/boshi-release-notes.txt

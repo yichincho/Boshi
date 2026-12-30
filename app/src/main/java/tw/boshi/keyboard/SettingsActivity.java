@@ -14,7 +14,7 @@ public class SettingsActivity extends Activity {
  static final String[] DEFAULT_MODELS={"","gemini-3.8-flash","z-ai/glm-5.3-flash"};
  static final int[] KEY_HEIGHTS={48,56,64};
  private EditText key,model;
- private Button pick,microphone;
+ private Button pick,microphone,mediaPerm;
  private TextView status,keyHint;
  private SharedPreferences p;
  private SecureKeyStore store;
@@ -36,6 +36,11 @@ public class SettingsActivity extends Activity {
   microphone.setText(ok?"✓ 麥克風權限已開啟":"麥克風權限未開啟，點這裡允許");
   microphone.setTextColor(0xffffffff);
   microphone.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ok?0xff188038:0xffb06000));
+  int perm=ClipboardStore.mediaPermissionState(this);
+  boolean full=perm==ClipboardStore.PERM_FULL;
+  mediaPerm.setText(full?"✓ 截圖讀取權限已開啟":perm==ClipboardStore.PERM_PARTIAL?"⚠ 僅允許部分相片，點這裡改為「全部允許」":"截圖讀取權限未開啟，點這裡允許");
+  mediaPerm.setTextColor(0xffffffff);
+  mediaPerm.setBackgroundTintList(android.content.res.ColorStateList.valueOf(full?0xff188038:0xffb06000));
  }
 
  @Override public void onCreate(Bundle b) {
@@ -51,6 +56,24 @@ public class SettingsActivity extends Activity {
    if(microphoneAllowed())toast("麥克風已允許。請到輸入框，點鍵盤右上角的 🎤 開始說話");
    else startActivity(new Intent(this,VoicePermissionActivity.class));
   });
+
+  root.addView(section("剪貼簿"));
+  Switch clipEnabled=new Switch(this);clipEnabled.setText("啟用剪貼簿");clipEnabled.setTextSize(16);clipEnabled.setPadding(0,dp(6),0,dp(4));clipEnabled.setChecked(ClipboardStore.isEnabled(this));root.addView(clipEnabled);
+  clipEnabled.setOnCheckedChangeListener((x,on)->ClipboardStore.setEnabled(this,on));
+  Switch clipShots=new Switch(this);clipShots.setText("在剪貼簿中儲存最近的螢幕截圖");clipShots.setTextSize(16);clipShots.setPadding(0,dp(6),0,dp(4));clipShots.setChecked(ClipboardStore.isScreenshotsEnabled(this));root.addView(clipShots);
+  clipShots.setOnCheckedChangeListener((x,on)->{
+   ClipboardStore.setScreenshotsEnabled(this,on);
+   if(on&&ClipboardStore.mediaPermissionState(this)!=ClipboardStore.PERM_FULL){
+    startActivity(new Intent(this,MediaPermissionActivity.class));
+   }
+  });
+  mediaPerm=button("");root.addView(mediaPerm);
+  mediaPerm.setOnClickListener(v->{
+   if(ClipboardStore.mediaPermissionState(this)==ClipboardStore.PERM_FULL)toast("截圖讀取權限已開啟。截圖後切回支援圖片的輸入框，點鍵盤上方的截圖縮圖即可貼上");
+   else startActivity(new Intent(this,MediaPermissionActivity.class));
+  });
+  root.addView(text("截圖完切回 Gemini 等支援圖片的對話框叫出鍵盤，最近截圖會直接顯示在鍵盤上方，點一下即可附加圖片，不需開啟相簿翻找。也可點鍵盤上方剪貼簿圖示查看最近截圖與複製的文字。",14));
+
   Button quick=button("常用字串／快捷片語管理");root.addView(quick);
   quick.setOnClickListener(v->startActivity(new Intent(this,QuickPhraseActivity.class)));
   status=text("正在檢查內建字碼表…",17);status.setPadding(0,dp(12),0,dp(12));root.addView(status);
