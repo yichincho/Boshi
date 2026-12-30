@@ -98,3 +98,9 @@ The voice key is amber while starting, red once the speech service reports that 
 
 ## v0.11.8: microphone permission status
 The microphone button in Boshi settings shows the permission: green when it is on, amber when it is off. The recording colors (amber, red, blue) are on the keyboard's 🎤 key. The settings and quick-phrase screens now stay clear of the status bar, navigation bar and keyboard on Android 15 and later.
+
+## v0.12.0: clipboard and recent screenshot quick-paste
+- **Toolbar icons:** the keyboard top bar now has a clipboard icon (notepad) and a settings gear icon whenever no Boshiamy code is pending.
+- **Clipboard panel:** tap the clipboard icon to toggle the clipboard on/off, view recent screenshots and copied text, or tap any item to paste it directly. Sensitive system clips (`EXTRA_IS_SENSITIVE`) are skipped.
+- **Recent screenshot quick-paste:** in Boshi settings (**⚙ → 剪貼簿**), **啟用剪貼簿** and **在剪貼簿中儲存最近的螢幕截圖** are enabled by default, with a live green/amber photo permission status button. After taking a screenshot and returning to an image-capable input box (such as Gemini), the latest screenshot thumbnail appears directly on the keyboard top bar; tapping it attaches the image via `InputConnection.commitContent` served through Boshi's private read-only `ClipboardImageProvider` without opening the photo gallery.
+
