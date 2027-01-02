@@ -35,6 +35,8 @@ public class BoshiImeService extends InputMethodService {
  private final Runnable predictTask=this::predict;private final Map<String,List<String>> predictCache=new LinkedHashMap<String,List<String>>(){protected boolean removeEldestEntry(Map.Entry<String,List<String>> e){return size()>30;}};
  private int keyBg,keyFn,keyPressed,keyText,barText,accent;private int keyHeight;
  private QuickPhraseBook quickPhrases=new QuickPhraseBook();private UserDict dict;private OfflineSuggestions offline;private Homophones homophones=new Homophones();private TextView voiceKey;private VoiceInputController voice;private String lastWord="";private boolean noLearn=false;
+ private static final String PREF_VOICE_SERVICE="voice_service",VOICE_DEFAULT_SENTINEL="__default__";
+ private final Set<String> failedVoiceServices=new LinkedHashSet<>();
  private ClipboardStore clipboardStore;private String[] currentEditorMimeTypes;private ClipboardManager.OnPrimaryClipChangedListener clipListener;private ContentObserver mediaObserver;private boolean mediaObserverRegistered=false;
  private final Runnable mediaRefreshTask=()->syncScreenshots(true);private final Runnable pendingRetryTask=()->syncScreenshots(false);
 
@@ -103,6 +105,17 @@ public class BoshiImeService extends InputMethodService {
     lastWord="";commit(text);
    }
    public void onError(String message){voiceError(message);}
+   public void onServiceReady(String service){
+    failedVoiceServices.remove(service);
+    getSharedPreferences("config",MODE_PRIVATE).edit().putString(PREF_VOICE_SERVICE,service.isEmpty()?VOICE_DEFAULT_SENTINEL:service).apply();
+   }
+   public void onServiceFailed(String service){
+    failedVoiceServices.add(service);
+    SharedPreferences p=getSharedPreferences("config",MODE_PRIVATE);
+    String saved=p.getString(PREF_VOICE_SERVICE,null);
+    String encoded=service.isEmpty()?VOICE_DEFAULT_SENTINEL:service;
+    if(encoded.equals(saved))p.edit().remove(PREF_VOICE_SERVICE).apply();
+   }
   });
   keys=new LinearLayout(this);keys.setOrientation(LinearLayout.VERTICAL);root.addView(keys);
   clipboardPanel=new LinearLayout(this);clipboardPanel.setOrientation(LinearLayout.VERTICAL);clipboardPanel.setVisibility(View.GONE);root.addView(clipboardPanel);
@@ -428,19 +441,22 @@ public class BoshiImeService extends InputMethodService {
   if(getCurrentInputConnection()==null){voiceError("請先點一下輸入框，再點 🎤");return;}
   handler.removeCallbacks(predictTask);epoch++;voice.start(speechServices());
  }
- /** Google's service first, then the system default, then any other installed one. */
+ /** Last working service first, then system default, Google TTS speech service, Google App, then others. */
  private List<String> speechServices(){
-  List<String> google=new ArrayList<>(),others=new ArrayList<>();
+  List<String> tts=new ArrayList<>(),google=new ArrayList<>(),others=new ArrayList<>();
   try{
    for(android.content.pm.ResolveInfo r:getPackageManager().queryIntentServices(new android.content.Intent(android.speech.RecognitionService.SERVICE_INTERFACE),0)){
     if(r.serviceInfo==null)continue;
     String name=new android.content.ComponentName(r.serviceInfo.packageName,r.serviceInfo.name).flattenToString();
-    if(r.serviceInfo.packageName.equals("com.google.android.googlequicksearchbox"))google.add(name);else others.add(name);
+    if(r.serviceInfo.packageName.equals("com.google.android.tts"))tts.add(name);
+    else if(r.serviceInfo.packageName.equals("com.google.android.googlequicksearchbox"))google.add(name);
+    else others.add(name);
    }
   }catch(RuntimeException ignored){}
-  List<String> all=new ArrayList<>(google);
-  if(android.speech.SpeechRecognizer.isRecognitionAvailable(this)||(google.isEmpty()&&others.isEmpty()))all.add("");
-  all.addAll(others);return all;
+  String saved=getSharedPreferences("config",MODE_PRIVATE).getString(PREF_VOICE_SERVICE,null);
+  String preferred=saved==null?null:(VOICE_DEFAULT_SENTINEL.equals(saved)?"":saved);
+  boolean defaultAvailable=android.speech.SpeechRecognizer.isRecognitionAvailable(this);
+  return VoiceInputController.orderServices(tts,google,others,defaultAvailable,preferred,failedVoiceServices);
  }
  /** Amber: opening; red: the microphone is really on; blue: turning speech into text. */
  private void paintVoiceKey(boolean active){
