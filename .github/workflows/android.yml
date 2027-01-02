@@ -146,6 +146,7 @@ jobs:
             "v0.11.7: voice key colors (amber starting, red microphone on, blue converting); tries Google speech first and falls back to other services; errors stay visible; recognized words are no longer dropped when the app refreshes its field." \
             "v0.11.8: the microphone button in Boshi settings is green when permission is on and amber when it is off; settings screens no longer overlap the status bar." \
             "v0.12.0: keyboard toolbar adds clipboard and settings icons; recent screenshots appear as a one-tap thumbnail chip on the top bar and inside the clipboard panel to attach directly into Gemini and other image-capable fields." \
+            "v0.12.1: faster voice startup — remembers the working speech service, prioritizes the system default and Google Speech Recognition & Synthesis (com.google.android.tts), demotes hung services, and reduces fallback timeout from 6s to 2.5s." \
             "" "Built: $(TZ=Asia/Taipei date '+%Y-%m-%d %H:%M') (Taipei)" \
             "" "Build source: https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}" \
             > /tmp/boshi-release-notes.txt

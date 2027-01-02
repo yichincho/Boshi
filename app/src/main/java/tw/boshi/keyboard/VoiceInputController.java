@@ -11,14 +11,21 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /** Uses the phone's speech-to-text service; never creates an audio file or sends a chat message. */
 final class VoiceInputController {
+ static final long FALLBACK_START_TIMEOUT_MS = 2500;
+ static final long FINAL_START_TIMEOUT_MS = 5000;
+
  interface Listener {
   void onState(String text,boolean listening,boolean active);
   void onText(String text);
   void onError(String text);
+  default void onServiceReady(String service){}
+  default void onServiceFailed(String service){}
  }
  private final Context context;
  private final Listener listener;
@@ -34,6 +41,39 @@ final class VoiceInputController {
  /** True once the speech service reports that the microphone is really open. */
  boolean hearing(){return session.listening()&&ready;}
 
+ /**
+  * Orders available speech recognition services to minimize startup delay:
+  * 1. Last working service (when still installed and not recently failed)
+  * 2. System default ("") — matches the phone's own configured speech provider
+  * 3. Google Speech Recognition & Synthesis (com.google.android.tts)
+  * 4. Google App (com.google.android.googlequicksearchbox)
+  * 5. Other installed RecognitionServices
+  * Services that recently timed out or faulted are demoted to the end.
+  */
+ static List<String> orderServices(List<String> ttsServices,List<String> googleServices,List<String> otherServices,
+                                   boolean defaultAvailable,String preferred,Set<String> failed){
+  LinkedHashSet<String> base=new LinkedHashSet<>();
+  boolean anyInstalled=(ttsServices!=null&&!ttsServices.isEmpty())
+   ||(googleServices!=null&&!googleServices.isEmpty())
+   ||(otherServices!=null&&!otherServices.isEmpty());
+  if(defaultAvailable||!anyInstalled)base.add("");
+  if(ttsServices!=null)base.addAll(ttsServices);
+  if(googleServices!=null)base.addAll(googleServices);
+  if(otherServices!=null)base.addAll(otherServices);
+
+  List<String> healthy=new ArrayList<>(),demoted=new ArrayList<>();
+  if(preferred!=null&&base.contains(preferred)&&(failed==null||!failed.contains(preferred))){
+   healthy.add(preferred);
+  }
+  for(String s:base){
+   if(healthy.contains(s))continue;
+   if(failed!=null&&failed.contains(s))demoted.add(s);
+   else healthy.add(s);
+  }
+  healthy.addAll(demoted);
+  return healthy;
+ }
+
  void start(){start(Collections.singletonList(""));}
  /** services: flattened RecognitionService names in order of preference; "" is the system default. */
  void start(List<String> services){
@@ -45,7 +85,13 @@ final class VoiceInputController {
  }
 
  private boolean live(int token,int openedAttempt){return session.current(token)&&openedAttempt==attempt;}
- private void markReady(){if(!ready){ready=true;arm(45000,this::stop);}}
+ private void markReady(){
+  if(!ready){
+   ready=true;
+   if(serviceIndex<services.size())listener.onServiceReady(services.get(serviceIndex));
+   arm(45000,this::stop);
+  }
+ }
 
  private void open(int token){
   final int opened=++attempt;ready=false;String service=services.get(serviceIndex);
@@ -87,14 +133,17 @@ final class VoiceInputController {
    intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
    intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);
    listener.onState("正在啟動麥克風…",true,true);
-   arm(6000,()->{if(live(token,opened)&&!tryNext(token))fail(token,"語音服務沒有回應，請確認 Google App 已啟用並允許麥克風");});
+   long startTimeout=serviceIndex+1<services.size()?FALLBACK_START_TIMEOUT_MS:FINAL_START_TIMEOUT_MS;
+   arm(startTimeout,()->{if(live(token,opened)&&!tryNext(token))fail(token,"語音服務沒有回應，請確認系統語音服務已啟用並允許麥克風");});
    recognizer.startListening(intent);
   }catch(SecurityException e){if(!tryNext(token))fail(token,"請允許 Boshi 使用麥克風後再試一次");}
   catch(RuntimeException e){if(!tryNext(token))fail(token,"無法啟動語音辨識，請檢查手機的語音服務");}
  }
  /** Moves to the next speech service, but only while nothing has been heard yet. */
  private boolean tryNext(int token){
-  if(!session.current(token)||!session.listening()||!partial.isEmpty()||serviceIndex+1>=services.size())return false;
+  if(!session.current(token)||!session.listening()||!partial.isEmpty())return false;
+  if(serviceIndex<services.size())listener.onServiceFailed(services.get(serviceIndex));
+  if(serviceIndex+1>=services.size())return false;
   serviceIndex++;dispose();open(token);return true;
  }
  /** Faults of the service itself, not of the speech or the network. */

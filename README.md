@@ -104,3 +104,8 @@ The microphone button in Boshi settings shows the permission: green when it is o
 - **Clipboard panel:** tap the clipboard icon to toggle the clipboard on/off, view recent screenshots and copied text, or tap any item to paste it directly. Sensitive system clips (`EXTRA_IS_SENSITIVE`) are skipped.
 - **Recent screenshot quick-paste:** in Boshi settings (**⚙ → 剪貼簿**), **啟用剪貼簿** and **在剪貼簿中儲存最近的螢幕截圖** are enabled by default, with a live green/amber photo permission status button. After taking a screenshot and returning to an image-capable input box (such as Gemini), the latest screenshot thumbnail appears directly on the keyboard top bar; tapping it attaches the image via `InputConnection.commitContent` served through Boshi's private read-only `ClipboardImageProvider` without opening the photo gallery.
 
+## v0.12.1: faster voice input startup
+- **Remembers the working speech service:** once a speech service opens the microphone, Boshi saves it and tries it first on every subsequent tap instead of repeatedly waiting on a hung service.
+- **Better default priority & faster fallback:** starts with the phone's system default speech service, then Google Speech Recognition & Synthesis (`com.google.android.tts`), then Google App (`com.google.android.googlequicksearchbox`), then other installed services. Any service that times out or faults is demoted to the end, and the silent-start failover timeout when fallback services exist is reduced from 6 seconds to 2.5 seconds.
+
+

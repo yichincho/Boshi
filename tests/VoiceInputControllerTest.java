@@ -6,10 +6,12 @@ import java.util.*;
 public class VoiceInputControllerTest {
  private static int checks;
  private static class Host implements VoiceInputController.Listener {
-  final List<String> texts=new ArrayList<>(),errors=new ArrayList<>();
+  final List<String> texts=new ArrayList<>(),errors=new ArrayList<>(),readyServices=new ArrayList<>(),failedServices=new ArrayList<>();
   public void onState(String text,boolean listening,boolean active){}
   public void onText(String text){texts.add(text);}
   public void onError(String text){errors.add(text);}
+  public void onServiceReady(String service){readyServices.add(service);}
+  public void onServiceFailed(String service){failedServices.add(service);}
  }
  private static Bundle result(String... text){Bundle b=new Bundle();b.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION,new ArrayList<>(Arrays.asList(text)));return b;}
  public static void main(String[] args){
@@ -50,15 +52,32 @@ public class VoiceInputControllerTest {
   retry.listener.onResults(result("可以再試"));
   check(host.texts.equals(Arrays.asList("語音輸入測試","可以再試")),"new session works after error and cancellation");
   List<String> two=Arrays.asList("google/.A","");
+  host.readyServices.clear();host.failedServices.clear();
   voice.start(two);SpeechRecognizer google=SpeechRecognizer.last;check("google/.A".equals(google.service),"preferred service is tried first");
+  check(Handler.lastDelay==VoiceInputController.FALLBACK_START_TIMEOUT_MS,"uses fast fallback timeout when another service is available");
   google.listener.onError(5);
   check(voice.active()&&google.destroyed&&SpeechRecognizer.last.service.isEmpty(),"service fault falls back to the next service");
+  check(Handler.lastDelay==VoiceInputController.FINAL_START_TIMEOUT_MS,"uses longer final timeout on the last service");
+  check(host.failedServices.equals(Arrays.asList("google/.A")),"faulted service is reported so caller can demote it");
   google.listener.onResults(result("舊服務"));check(voice.active(),"callbacks of the abandoned service are ignored");
-  SpeechRecognizer.last.listener.onPartialResults(result("先前文字"));SpeechRecognizer.last.listener.onError(SpeechRecognizer.ERROR_NO_MATCH);
+  SpeechRecognizer.last.listener.onPartialResults(result("先前文字"));
+  check(host.readyServices.equals(Arrays.asList("")),"working service is reported once ready");
+  SpeechRecognizer.last.listener.onError(SpeechRecognizer.ERROR_NO_MATCH);
   check(host.texts.get(host.texts.size()-1).equals("先前文字")&&!voice.active(),"recognized words survive a missing final result");
   voice.start(two);Handler.pending.run();check(voice.active()&&SpeechRecognizer.last.service.isEmpty(),"silent service is replaced");
   Handler.pending.run();check(!voice.active()&&host.errors.get(host.errors.size()-1).contains("沒有回應"),"no responding service is reported");
   voice.start();voice.stop();check(!voice.active(),"stop before the microphone opens returns to idle");
+
+  // Smart service ordering & demotion
+  List<String> fresh=VoiceInputController.orderServices(Arrays.asList("tts/.S"),Arrays.asList("google/.A","google/.B"),Arrays.asList("other/.C"),true,null,Collections.emptySet());
+  check(fresh.equals(Arrays.asList("","tts/.S","google/.A","google/.B","other/.C")),"fresh order puts system default and Google TTS before Google App");
+  List<String> remembered=VoiceInputController.orderServices(Arrays.asList("tts/.S"),Arrays.asList("google/.A"),Collections.emptyList(),true,"tts/.S",Collections.emptySet());
+  check(remembered.equals(Arrays.asList("tts/.S","","google/.A")),"last working service is promoted to first");
+  List<String> demoted=VoiceInputController.orderServices(Arrays.asList("tts/.S"),Arrays.asList("google/.A"),Collections.emptyList(),true,"google/.A",new LinkedHashSet<>(Arrays.asList("google/.A")));
+  check(demoted.equals(Arrays.asList("","tts/.S","google/.A")),"recently failed service is demoted to the end even if previously preferred");
+  List<String> uninstalled=VoiceInputController.orderServices(Arrays.asList("tts/.S"),Collections.emptyList(),Collections.emptyList(),true,"gone/.Old",Collections.emptySet());
+  check(uninstalled.equals(Arrays.asList("","tts/.S")),"uninstalled preferred service is ignored cleanly");
+
   System.out.println("PASS: "+checks+" voice controller checks (test SDK doubles; no hardware recognition)");
  }
  private static void check(boolean ok,String message){checks++;if(!ok)throw new AssertionError(message);}
